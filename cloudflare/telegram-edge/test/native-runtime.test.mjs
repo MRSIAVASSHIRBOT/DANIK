@@ -1365,6 +1365,7 @@ test("dashboard registers public Telegram commands and owner-only commands at na
   ]);
   assert.deepEqual(ownerRegistrations[1].params.commands.map(item => item.command), [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website",
+    "joke", "roll", "time", "type", "load", "hack", "love", "happy", "sad", "angry", "fal", "lucky",
     "pairinfo", "pair", "hub", "tools", "agents", "agent", "note", "notes",
     "task", "tasks", "done", "memory", "memories", "forget",
     "remind", "reminders", "cancelremind",
