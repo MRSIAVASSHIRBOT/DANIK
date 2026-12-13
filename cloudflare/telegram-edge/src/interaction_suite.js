@@ -17,7 +17,7 @@ const SUPPORTED_COMMANDS = new Set([
   "joke","roll","time","type","load","hack","fal","lucky","love","happy","sad","angry","fuck",
   "on","off","save","promises","viewpromises","delpromises","contract","steps","stepsdone",
   "stop","cancel","stopsync","sync","ask","veto","quiz","read","readack","onreply",
-  ...PLATFORM_LIMITED,"interactions"
+  ...PLATFORM_LIMITED,"interactions","interact","fun"
 ]);
 
 function parseToken(text) {
@@ -90,11 +90,39 @@ async function listRecords(env, kind) {
 export function isInteractionCommand(text) { return parseToken(text) !== null; }
 
 export async function handleNativeInteractionCommand(env, message, deps = {}, nowMs = Date.now()) {
-  const command = parseToken(message?.text);
+  let command = parseToken(message?.text);
   if (!command || command === "help" || command === "menu" || !SUPPORTED_COMMANDS.has(command)) return null;
   const rawToken = String(message.text).trim().split(/\s+/, 1)[0] || "";
   if (rawToken.startsWith("/") && (command === "stop" || command === "quiz")) return null;
-  const arg = argument(message.text);
+  let arg = argument(message.text);
+  if (command === "fun") {
+    const [subcommand, ...rest] = arg.split(/\\s+/).filter(Boolean);
+    if (!subcommand) {
+      await send(env, message.chatId, "🎉 مرکز سرگرمی\\n.fun joke | .fun roll موضوع | .fun time | .fun type متن | .fun load | .fun hack | .fun love | .fun happy | .fun sad | .fun angry | .fun fal | .fun lucky", deps);
+      return { status: "fun_help_shown" };
+    }
+    command = subcommand.toLowerCase();
+    arg = rest.join(" ");
+  } else if (command === "interact") {
+    const [subcommand, action, ...rest] = arg.split(/\\s+/).filter(Boolean);
+    if (!subcommand || ["help", "status"].includes(subcommand.toLowerCase())) {
+      command = "interactions";
+      arg = "";
+    } else {
+      command = subcommand.toLowerCase();
+      arg = [action, ...rest].filter(Boolean).join(" ");
+      if (command === "promises") {
+        const [operation, ...values] = arg.split(/\\s+/).filter(Boolean);
+        if (operation === "delete" || operation === "del") { command = "delpromises"; arg = values.join(" "); }
+        else if (operation === "add" || operation === "save") { command = "save"; arg = values.join(" "); }
+        else { command = "promises"; arg = ""; }
+      } else if (command === "steps" && action === "done") {
+        command = "stepsdone";
+        arg = rest.join(" ");
+      }
+    }
+  }
+  if (!SUPPORTED_COMMANDS.has(command)) return null;
   const now = Math.floor(nowMs/1000);
   const reply = text => send(env,message.chatId,text,deps);
   if (command === "interactions") {
