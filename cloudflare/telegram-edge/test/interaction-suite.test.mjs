@@ -100,7 +100,7 @@ test("interaction hub lists the consolidated private command family for the owne
     text: ".interact status", chatId: 1, isOwner: true,
   }, { sendMessage: async (_env, _chatId, text) => replies.push(text) }, 1797180000000);
   assert.equal(result.status, "interaction_catalogue_shown");
-  assert.match(replies[0], /محدودیت پلتفرم/);
+  assert.match(replies[0], /محدودیت‌های Bot API/);
 });
 
 test("interaction hub rejects its management catalogue for non-owners", async () => {
