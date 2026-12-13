@@ -1361,6 +1361,7 @@ test("dashboard registers public Telegram commands and owner-only commands at na
   }
   assert.deepEqual(publicRegistration[0].params.commands.map(item => item.command), [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website",
+    "joke", "roll", "time", "type", "load", "hack", "love", "happy", "sad", "angry", "fal", "lucky",
   ]);
   assert.deepEqual(ownerRegistrations[1].params.commands.map(item => item.command), [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website",
@@ -1374,6 +1375,8 @@ test("dashboard registers public Telegram commands and owner-only commands at na
     "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget",
     "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker",
     "queue", "winstatus", "wintasks", "winprocesses",
+    "interactions", "contract", "steps", "stepsdone", "save", "promises", "delpromises",
+    "ask", "on", "off", "sync", "stopsync", "read", "readack", "veto",
   ]);
   for (const command of ["winstatus", "wintasks", "winprocesses"]) {
     assert.equal(publicRegistration[0].params.commands.some((item) => item.command === command), false, "EL_AGENT command must remain owner-only: /" + command);
