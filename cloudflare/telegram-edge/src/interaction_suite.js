@@ -131,11 +131,14 @@ export async function handleNativeInteractionCommand(env, message, deps = {}, no
       return {status:"owner_only"};
     }
     await reply([
-      "✨ فرمان‌های تعاملی EL_AI",
-      "فعال و متصل: joke, roll, time, type, load, hack, love, happy, sad, angry, fuck, fal, lucky",
-      "ذخیره‌سازی خصوصی: on, off, save, promises, viewpromises, delpromises, contract, steps, stepsdone, ask, stop, cancel, sync, stopsync",
-      "محدودیت پلتفرم/نیازمند توسعه: burn, swap, whisper, lock, unlock, filter, clean, typing, voice, video, photo, document, round, location, ban, unban, pin, pdf, onreply, veto",
-      "دستورهای نیازمند Userbot محلی یا جریان چندکاربره در Worker جعل نمی‌شوند. /help و /poll و /quiz نیز جداگانه فعال‌اند."
+      "✨ مرکز فرمان‌های تعاملی EL_AI",
+      "سرگرمی عمومی: /fun joke | /fun roll موضوع | /fun time | /fun type متن | /fun load | /fun hack | /fun love | /fun happy | /fun sad | /fun angry | /fun fal | /fun lucky",
+      "ذخیره‌سازی خصوصی: /interact on | /interact off | /interact promises add متن | /interact promises list | /interact promises delete ID",
+      "توافق و مراحل: /interact contract متن | /interact contract list | /interact steps مرحله۱ ; مرحله۲ | /interact steps done ID شماره",
+      "تعامل واقعی: /interact ask پرسش | گزینه۱ ; گزینه۲ (نظرسنجی تلگرام) | /interact sync ISO-8601 | متن (یادآوری) | /interact stopsync ID",
+      "توقف: /interact stop یا /interact cancel (توقف تولید پاسخ جاری)",
+      "محدودیت‌های Bot API یا نیازمند Userbot محلی: burn, swap, whisper, lock, unlock, filter, clean, typing, voice, video, photo, document, round, location, ban, unban, pin, pdf, onreply, veto",
+      "هیچ رسید خواندن، حذف قطعی، فایل محرمانه یا اقدام واقعی دستگاه جعل نمی‌شود. /read فقط محدودیت API را توضیح می‌دهد."
     ].join("\n"));
     return {status:"interaction_catalogue_shown"};
   }
