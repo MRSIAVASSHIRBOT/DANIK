@@ -1,11 +1,8 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
 from el_ai.telegram.interaction_commands import handle_text_command
 
 
 def test_dot_and_dash_aliases_are_supported():
-    assert "لطیفه" not in handle_text_command(".joke").lower() or handle_text_command(".joke")
+    assert handle_text_command(".joke")
     assert handle_text_command("-happy") == handle_text_command(".happy")
 
 
