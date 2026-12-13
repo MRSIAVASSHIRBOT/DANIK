@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   assertNativeBusinessTable,
   assertNativeCoreSchema,
+  assertNativeInteractionTable,
+  NATIVE_INTERACTION_REQUIRED_COLUMNS,
   d1ColumnNames,
   findNativeDatabaseBinding,
   NATIVE_BUSINESS_REQUIRED_COLUMNS,
@@ -54,4 +56,14 @@ test("D1 schema parser rejects failed, malformed and duplicate column responses"
   assert.throws(() => d1ColumnNames([], "sample"), /unexpected query result/);
   assert.throws(() => d1ColumnNames([{ success: false, results: [] }], "sample"), /could not read columns/);
   assert.throws(() => d1ColumnNames(pragma("id", "id"), "sample"), /malformed column metadata/);
+});
+
+test("Native interaction migration tables are verified before Worker promotion", () => {
+  for (const [tableName, columns] of Object.entries(NATIVE_INTERACTION_REQUIRED_COLUMNS)) {
+    assert.equal(assertNativeInteractionTable(tableName, pragma(...columns)), true);
+    assert.throws(
+      () => assertNativeInteractionTable(tableName, pragma(...columns.slice(0, -1))),
+      new RegExp("interaction migration is incomplete for " + tableName),
+    );
+  }
 });
