@@ -13,11 +13,11 @@ The first native Worker implementation is now present on the feature branch. It 
 - Stateless text effects: `.joke`, `.roll`, `.time`, `.type`, `.load`, `.hack`, `.love`, `.happy`, `.sad`, `.angry`, `.fuck`.
 - `.fal` and `.lucky` return original, unattributed prompts; they do not claim to reproduce Hafez poetry.
 - Persistent owner-only controls: `.on`, `.off`, `.save`, `.promises`, `.viewpromises`, `.delpromises`, `.contract` (draft record only), `.steps`, and `.stepsdone`.
-- `.ask` stores a question, but does not yet collect multi-user votes.
-- `.stop`, `.cancel`, and `.stopsync` cancel active interaction records in the new store; they do not cancel every unrelated Worker or HUB job.
+- `.ask` and `/interact ask` route to the existing native Telegram poll flow; this is a regular Telegram poll, not a multi-round veto protocol.
+- `.stop` and `.cancel` request cancellation of the current native AI generation. `.sync` and `.stopsync` use the existing encrypted reminder scheduler and reminder cancellation path.
 - `.readack` records a manual acknowledgement. It does not infer a read receipt.
-- `.quiz` is routed to the existing native Telegram poll flow.
-- The owner command catalogue is refreshed and `/interactions` lists the actual status and platform limits.
+- `.quiz` is routed to the existing native Telegram poll flow. `.fun` and `.interact` are the compact menu entry points; legacy direct aliases remain accepted.
+- The owner command catalogue is refreshed and `/interact` lists the actual status and platform limits. The public `/fun` command groups the stateless effects.
 - Migration `0012_interaction_suite.sql` creates owner-scoped interaction tables; payloads are encrypted before D1 storage. The production deployment script applies and verifies this additive migration before Worker promotion.
 
 ### Not yet implemented / requires another transport or reviewed workflow
