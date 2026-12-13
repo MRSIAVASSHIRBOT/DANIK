@@ -1,6 +1,6 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
-import { assertNativeBusinessTable, assertNativeCoreSchema, findNativeDatabaseBinding } from "./native-business-schema.mjs";
+import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -225,6 +225,27 @@ for (const tableName of autonomyTables) {
   assertNativeBusinessTable(tableName, columns);
 }
 console.log("Native Business migrations 0010 and 0011 applied and verified on NATIVE_DB; the pre-migration time-travel bookmark was captured.");
+
+const interactionMigrationSql = readFileSync(resolve("native-migrations/0012_interaction_suite.sql"), "utf8");
+if (!interactionMigrationSql.trim()) throw new Error("Native interaction migration is empty.");
+const interactionMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: interactionMigrationSql },
+);
+if (!Array.isArray(interactionMigrationResult) || interactionMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("Native interaction migration did not complete successfully; Worker deployment stopped safely.");
+}
+for (const tableName of ["native_interaction_settings", "native_interaction_records"]) {
+  const columns = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: "PRAGMA table_info(" + tableName + ")" },
+  );
+  assertNativeInteractionTable(tableName, columns);
+}
+console.log("Native interaction migration 0012 applied and verified on NATIVE_DB.");
+
 
 const schedulesBefore = await api("GET", `${basePath}/schedules`);
 const cronBefore = (schedulesBefore.schedules || []).map((item) => item.cron).sort();
