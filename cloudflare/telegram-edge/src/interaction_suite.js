@@ -96,15 +96,15 @@ export async function handleNativeInteractionCommand(env, message, deps = {}, no
   if (rawToken.startsWith("/") && (command === "stop" || command === "quiz")) return null;
   let arg = argument(message.text);
   if (command === "fun") {
-    const [subcommand, ...rest] = arg.split(/\\s+/).filter(Boolean);
+    const [subcommand, ...rest] = arg.split(/\s+/).filter(Boolean);
     if (!subcommand) {
-      await send(env, message.chatId, "🎉 مرکز سرگرمی\\n.fun joke | .fun roll موضوع | .fun time | .fun type متن | .fun load | .fun hack | .fun love | .fun happy | .fun sad | .fun angry | .fun fal | .fun lucky", deps);
+      await send(env, message.chatId, "🎉 مرکز سرگرمی\n.fun joke | .fun roll موضوع | .fun time | .fun type متن | .fun load | .fun hack | .fun love | .fun happy | .fun sad | .fun angry | .fun fal | .fun lucky", deps);
       return { status: "fun_help_shown" };
     }
     command = subcommand.toLowerCase();
     arg = rest.join(" ");
   } else if (command === "interact") {
-    const [subcommand, action, ...rest] = arg.split(/\\s+/).filter(Boolean);
+    const [subcommand, action, ...rest] = arg.split(/\s+/).filter(Boolean);
     if (!subcommand || ["help", "status"].includes(subcommand.toLowerCase())) {
       command = "interactions";
       arg = "";
@@ -112,7 +112,7 @@ export async function handleNativeInteractionCommand(env, message, deps = {}, no
       command = subcommand.toLowerCase();
       arg = [action, ...rest].filter(Boolean).join(" ");
       if (command === "promises") {
-        const [operation, ...values] = arg.split(/\\s+/).filter(Boolean);
+        const [operation, ...values] = arg.split(/\s+/).filter(Boolean);
         if (operation === "delete" || operation === "del") { command = "delpromises"; arg = values.join(" "); }
         else if (operation === "add" || operation === "save") { command = "save"; arg = values.join(" "); }
         else { command = "promises"; arg = ""; }
