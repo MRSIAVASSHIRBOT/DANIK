@@ -4548,6 +4548,10 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
 
   const { command, args: commandArgs } = parseNativeCommand(message.text);
   const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  if (/^\\s*[.-]quiz(?:\\s|$)/i.test(message.text)) {
+    const quizMessage = { ...message, text: message.text.replace(/^\\s*[.-]quiz/i, "/quiz") };
+    return createNativePoll(env, quizMessage, deps, nowMs);
+  }
   const interactionResult = await handleNativeInteractionCommand(env, message, deps, nowMs);
   if (interactionResult !== null) return interactionResult;
   if (command === "/website") {
