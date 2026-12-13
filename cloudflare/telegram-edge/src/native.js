@@ -4546,7 +4546,11 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
     const quizMessage = { ...message, text: message.text.replace(/^\\s*[.-]quiz/i, "/quiz") };
     return createNativePoll(env, quizMessage, deps, nowMs);
   }
-  const interactionResult = await handleNativeInteractionCommand(env, message, deps, nowMs);
+  const interactionResult = await handleNativeInteractionCommand(env, message, {
+    ...deps,
+    // The interaction module needs the same production-safe Telegram sender as the native router.
+    sendMessage: deps?.sendMessage || sendTelegramMessage,
+  }, nowMs);
   if (interactionResult !== null) return interactionResult;
   if (command === "/website") {
     await reply(
