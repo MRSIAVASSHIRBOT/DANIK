@@ -83,3 +83,30 @@ test("platform-limited commands explain the real Bot API boundary", async () => 
   assert.equal(result.status, "platform_limited");
   assert.match(replies[0], /تضمین/);
 });
+
+test("fun hub dispatches supported public effects without a database", async () => {
+  const replies = [];
+  const result = await handleNativeInteractionCommand({}, {
+    text: ".fun joke", chatId: 12, isOwner: false,
+  }, { sendMessage: async (_env, chatId, text) => replies.push({ chatId, text }) }, 1797180000000);
+  assert.equal(result.status, "interaction_replied");
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].chatId, 12);
+});
+
+test("interaction hub lists the consolidated private command family for the owner", async () => {
+  const replies = [];
+  const result = await handleNativeInteractionCommand({}, {
+    text: ".interact status", chatId: 1, isOwner: true,
+  }, { sendMessage: async (_env, _chatId, text) => replies.push(text) }, 1797180000000);
+  assert.equal(result.status, "interaction_catalogue_shown");
+  assert.match(replies[0], /محدودیت پلتفرم/);
+});
+
+test("interaction hub rejects its management catalogue for non-owners", async () => {
+  const replies = [];
+  const result = await handleNativeInteractionCommand({}, {
+    text: ".interact", chatId: 2, isOwner: false,
+  }, { sendMessage: async (_env, _chatId, text) => replies.push(text) }, 1797180000000);
+  assert.equal(result.status, "owner_only");
+});
