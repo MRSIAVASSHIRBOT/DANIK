@@ -48,6 +48,8 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "native_business_customer_sessions",
             "native_business_style_examples",
             "native_business_automation_logs",
+            "native_interaction_settings",
+            "native_interaction_records",
         }
 
         conversation_columns = {
@@ -61,6 +63,43 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             for row in database.execute("PRAGMA table_info(native_model_preferences)")
         }
         assert model_columns == {"owner_scope", "model_id", "updated_at"}
+        interaction_settings_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_interaction_settings)")
+        }
+        assert interaction_settings_columns == {"owner_scope", "enabled", "updated_at"}
+        interaction_record_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_interaction_records)")
+        }
+        assert interaction_record_columns == {
+            "record_id", "owner_scope", "kind", "payload_ciphertext", "status", "created_at", "updated_at"
+        }
+        assert "plaintext" not in interaction_record_columns
+        database.execute(
+            "INSERT INTO native_interaction_settings (owner_scope, enabled, updated_at) VALUES (?, ?, ?)",
+            ("owner", 1, 100),
+        )
+        database.execute(
+            "INSERT INTO native_interaction_records VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("0123456789", "owner", "promise", "ciphertext-only", "active", 100, 100),
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            database.execute(
+                "INSERT INTO native_interaction_records VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("0123456788", "other", "promise", "ciphertext-only", "active", 100, 100),
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            database.execute(
+                "INSERT INTO native_interaction_records VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("0123456787", "owner", "unknown", "ciphertext-only", "active", 100, 100),
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            database.execute(
+                "INSERT INTO native_interaction_records VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("short", "owner", "promise", "ciphertext-only", "active", 100, 100),
+            )
+
         database.execute(
             "INSERT INTO native_model_preferences VALUES (?, ?, ?)",
             ("owner", "@cf/meta/llama-3.1-8b-instruct", 100),
@@ -96,6 +135,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "idx_native_business_style_examples_expiry",
             "idx_native_business_automation_logs_created",
             "idx_native_business_automation_logs_expiry",
+            "idx_native_interaction_records_owner_kind",
         }
 
         business_connection_columns = {
