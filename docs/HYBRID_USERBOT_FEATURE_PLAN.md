@@ -4,6 +4,31 @@ Status: implementation plan; no new user-account client is enabled by this docum
 Target branch: `feat/hybrid-interaction-command-suite`
 Base: `main`
 
+
+## Implementation status — 2026-12-13
+
+The first native Worker implementation is now present on the feature branch. It does not activate an MTProto user-account session.
+
+### Implemented in the Bot API runtime
+- Stateless text effects: `.joke`, `.roll`, `.time`, `.type`, `.load`, `.hack`, `.love`, `.happy`, `.sad`, `.angry`, `.fuck`.
+- `.fal` and `.lucky` return original, unattributed prompts; they do not claim to reproduce Hafez poetry.
+- Persistent owner-only controls: `.on`, `.off`, `.save`, `.promises`, `.viewpromises`, `.delpromises`, `.contract` (draft record only), `.steps`, and `.stepsdone`.
+- `.ask` stores a question, but does not yet collect multi-user votes.
+- `.stop`, `.cancel`, and `.stopsync` cancel active interaction records in the new store; they do not cancel every unrelated Worker or HUB job.
+- `.readack` records a manual acknowledgement. It does not infer a read receipt.
+- `.quiz` is routed to the existing native Telegram poll flow.
+- The owner command catalogue is refreshed and `/interactions` lists the actual status and platform limits.
+- Migration `0012_interaction_suite.sql` creates owner-scoped interaction tables; payloads are encrypted before D1 storage. The production deployment script applies and verifies this additive migration before Worker promotion.
+
+### Not yet implemented / requires another transport or reviewed workflow
+- Multi-party Veto voting and interactive Ask responses.
+- Two-party contract acceptance; current `.contract` stores a draft and is not a legal signature.
+- Timed burn/delete, file swap, whisper delivery, encrypted file lock/unlock, on-reply automation, group filters, ban/unban/pin, and local media metadata/PDF operations.
+- Fake recording/upload commands are intentionally not simulated. Real Telegram chat actions must accompany a genuine operation.
+- MTProto remains an optional, separate local-only adapter. No user-account session, login code, API hash, or credential has been introduced.
+
+The Worker-only limits above are intentional: the current native runtime authorizes private chats and does not subscribe to arbitrary group traffic. These items must not be presented as active until their required consent, permissions, persistence, expiry, cancellation, and tests are implemented.
+
 ## Objective
 
 Extend the existing MR_SIAVASH_EL_AI product without replacing its current Telegram Bot API, Cloudflare Native Worker, signed bridge, or HUB ownership boundaries. The design is hybrid:
