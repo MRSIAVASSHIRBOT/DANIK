@@ -13,6 +13,12 @@ const JOKES = [
   "گفتند هوش مصنوعی جای انسان را می‌گیرد؟ گفت: اول بگذارید جای فایل گمشده را پیدا کند! 😅",
 ];
 const PLATFORM_LIMITED = new Set(["burn","swap","whisper","lock","unlock","filter","clean","typing","voice","video","photo","document","round","location","ban","unban","pin","pdf","onreply"]);
+const SUPPORTED_COMMANDS = new Set([
+  "joke","roll","time","type","load","hack","fal","lucky","love","happy","sad","angry","fuck",
+  "on","off","save","promises","viewpromises","delpromises","contract","steps","stepsdone",
+  "stop","cancel","stopsync","sync","ask","veto","quiz","read","readack","onreply",
+  ...PLATFORM_LIMITED,"interactions"
+]);
 
 function parseToken(text) {
   if (typeof text !== "string") return null;
@@ -85,10 +91,22 @@ export function isInteractionCommand(text) { return parseToken(text) !== null; }
 
 export async function handleNativeInteractionCommand(env, message, deps = {}, nowMs = Date.now()) {
   const command = parseToken(message?.text);
-  if (!command || command === "help" || command === "menu") return null;
+  if (!command || command === "help" || command === "menu" || !SUPPORTED_COMMANDS.has(command)) return null;
+  const rawToken = String(message.text).trim().split(/\\s+/, 1)[0] || "";
+  if (rawToken.startsWith("/") && (command === "stop" || command === "quiz")) return null;
   const arg = argument(message.text);
   const now = Math.floor(nowMs/1000);
   const reply = text => send(env,message.chatId,text,deps);
+  if (command === "interactions") {
+    await reply([
+      "✨ فرمان‌های تعاملی EL_AI",
+      "فعال و متصل: joke, roll, time, type, load, hack, love, happy, sad, angry, fuck, fal, lucky",
+      "ذخیره‌سازی خصوصی: on, off, save, promises, viewpromises, delpromises, contract, steps, stepsdone, ask, stop, cancel, sync, stopsync",
+      "محدودیت پلتفرم/نیازمند توسعه: burn, swap, whisper, lock, unlock, filter, clean, typing, voice, video, photo, document, round, location, ban, unban, pin, pdf, onreply, veto",
+      "دستورهای نیازمند Userbot محلی یا جریان چندکاربره در Worker جعل نمی‌شوند. /help و /poll و /quiz نیز جداگانه فعال‌اند."
+    ].join("\\n"));
+    return {status:"interaction_catalogue_shown"};
+  }
   if (["joke","roll","time","type","load","hack","fal","lucky",...Object.keys(EFFECTS)].includes(command)) {
     if (command === "joke") await reply(JOKES[randomInt(JOKES.length)]);
     else if (command === "roll") {
