@@ -4523,8 +4523,8 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
 
   const { command, args: commandArgs } = parseNativeCommand(message.text);
   const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
-  const directInteraction = /^[-.](ask|sync|stopsync|stop|cancel)(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
-  const groupedInteraction = /^[-.]interact(?:\\s+([a-z]+))?(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
+  const directInteraction = /^[./-](ask|sync|stopsync|stop|cancel)(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
+  const groupedInteraction = /^[./-]interact(?:\\s+([a-z]+))?(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
   const interactionAction = directInteraction?.[1]?.toLowerCase() || groupedInteraction?.[1]?.toLowerCase() || "";
   const interactionArgs = directInteraction?.[2] || groupedInteraction?.[2] || "";
   if (interactionAction === "ask") {
