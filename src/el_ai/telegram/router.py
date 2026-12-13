@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from el_ai.capabilities import format_capability_catalogue
 from el_ai.telegram.access import AccessController
+from el_ai.telegram.interaction_commands import handle_text_command
 
 
 class MessageRouter:
@@ -54,6 +55,9 @@ class MessageRouter:
         normalized = text.strip()
         if not normalized:
             return "پیام خالی است؛ لطفاً متن درخواست را ارسال کن."
+        text_command = handle_text_command(normalized)
+        if text_command is not None:
+            return text_command
         command = normalized.split(maxsplit=1)[0].split("@", 1)[0].lower()
         owner = self._access.is_owner(user_id)
         if command == "/start":

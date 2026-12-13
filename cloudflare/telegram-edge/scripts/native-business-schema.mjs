@@ -1,3 +1,8 @@
+export const NATIVE_INTERACTION_REQUIRED_COLUMNS = Object.freeze({
+  native_interaction_settings: ["owner_scope", "enabled", "updated_at"],
+  native_interaction_records: ["record_id", "owner_scope", "kind", "payload_ciphertext", "status", "created_at", "updated_at"],
+});
+
 export const NATIVE_BUSINESS_REQUIRED_COLUMNS = Object.freeze({
   native_business_connections: [
     "connection_id",
@@ -135,6 +140,17 @@ export function assertNativeBusinessTable(tableName, queryResult) {
   const missing = required.filter((column) => !columns.has(column));
   if (missing.length) {
     throw new Error("NATIVE_DB Business migration is incomplete for " + tableName + "; missing columns: " + missing.join(", ") + ".");
+  }
+  return true;
+}
+
+export function assertNativeInteractionTable(tableName, queryResult) {
+  const required = NATIVE_INTERACTION_REQUIRED_COLUMNS[tableName];
+  if (!required) throw new Error("Unknown Native interaction table in schema preflight.");
+  const columns = d1ColumnNames(queryResult, tableName);
+  const missing = required.filter((column) => !columns.has(column));
+  if (missing.length) {
+    throw new Error("NATIVE_DB interaction migration is incomplete for " + tableName + "; missing columns: " + missing.join(", ") + ".");
   }
   return true;
 }

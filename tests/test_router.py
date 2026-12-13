@@ -253,3 +253,15 @@ def test_spatial_audio_media_authorization_and_owner_identity():
         "audio": {"file_id": "audio"},
         "chat": {"id": -100, "type": "group"},
     }) is False
+
+
+def test_safe_dot_commands_are_routed_for_authorized_private_users():
+    router = MessageRouter(AccessController(frozenset({123}), public_enabled=True, rate_limit=20))
+    assert router.route(_message(".type سلام")) == "⌨️ سلام"
+    assert router.route(_message("-happy")) == router.route(_message(".happy"))
+    assert "شبیه‌ساز نمایشی" in router.route(_message(".hack demo"))
+
+
+def test_unknown_dot_commands_are_not_misrepresented_as_implemented():
+    router = MessageRouter(AccessController(frozenset({123}), public_enabled=True, rate_limit=20))
+    assert "پیامت دریافت شد" in router.route(_message(".contract متن"))

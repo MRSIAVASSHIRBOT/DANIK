@@ -7,6 +7,7 @@ const MAX_ARCHIVE_SEARCH_RESULTS = 6;
 const MAX_ARCHIVE_SEARCH_QUERY_CHARS = 80;
 import { buildDashboardWidgetHtml, buildDashboardFallbackHtml, buildGuideRichHtml, buildProfileRichHtml, buildStatsRichHtml, buildSearchRichHtml, buildGroupRichHtml, buildStickerRichHtml, buildAssistantRichHtml } from "./telegram_presentation.js";
 import { executeRegisteredTool, listRegisteredTools, ToolRegistryError, TOOL_REGISTRY_VERSION } from "./tool_registry.js";
+import { handleNativeInteractionCommand } from "./interaction_suite.js";
 import {
   clearBusinessCustomerMemory,
   getBusinessContactPolicy,
@@ -33,6 +34,7 @@ export const PUBLIC_BOT_COMMANDS = [
   { command: "stop", description: "توقف پاسخ در حال تولید" },
   { command: "status", description: "بررسی آماده‌بودن سرویس" },
   { command: "website", description: "بازکردن وب‌سایت رسمی" },
+  { command: "fun", description: "سرگرمی، افکت‌ها و فرمان‌های نمایشی" },
 ];
 export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "pairinfo", description: "شناسه جفت‌سازی امن EL_AI با HUB" },
@@ -93,6 +95,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "winstatus", description: "وضعیت فقط‌خواندنی EL_AGENT روی Windows" },
   { command: "wintasks", description: "فهرست فقط‌خواندنی وظایف زمان‌بندی‌شده Windows" },
   { command: "winprocesses", description: "فهرست فقط‌خواندنی پردازش‌های حساب فعلی Windows" },
+  { command: "interact", description: "مرکز یکپارچه همه قابلیت‌های تعاملی" },
 ];
 const OWNER_BOT_COMMANDS = [...PUBLIC_BOT_COMMANDS, ...OWNER_ONLY_BOT_COMMANDS];
 const DASHBOARD_INLINE_MARKUP = (isOwner) => ({
@@ -4520,6 +4523,31 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
 
   const { command, args: commandArgs } = parseNativeCommand(message.text);
   const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  const directInteraction = /^[./-](ask|sync|stopsync|stop|cancel)(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
+  const groupedInteraction = /^[./-]interact(?:\\s+([a-z]+))?(?:\\s+([\\s\\S]*))?$/i.exec(message.text.trim());
+  const interactionAction = directInteraction?.[1]?.toLowerCase() || groupedInteraction?.[1]?.toLowerCase() || "";
+  const interactionArgs = directInteraction?.[2] || groupedInteraction?.[2] || "";
+  if (interactionAction === "ask") {
+    const pollMessage = { ...message, text: "/poll " + interactionArgs };
+    return createNativePoll(env, pollMessage, deps, nowMs);
+  }
+  if (interactionAction === "sync") {
+    const reminderMessage = { ...message, text: "/remind " + interactionArgs };
+    return createReminder(env, reminderMessage, deps, nowMs);
+  }
+  if (interactionAction === "stopsync") {
+    const cancelMessage = { ...message, text: "/cancelremind " + interactionArgs };
+    return cancelReminder(env, cancelMessage, deps, nowMs);
+  }
+  if (interactionAction === "stop" || interactionAction === "cancel") {
+    return stopNativeGeneration(env, message, deps, nowMs);
+  }
+  if (/^\\s*[.-]quiz(?:\\s|$)/i.test(message.text)) {
+    const quizMessage = { ...message, text: message.text.replace(/^\\s*[.-]quiz/i, "/quiz") };
+    return createNativePoll(env, quizMessage, deps, nowMs);
+  }
+  const interactionResult = await handleNativeInteractionCommand(env, message, deps, nowMs);
+  if (interactionResult !== null) return interactionResult;
   if (command === "/website") {
     await reply(
       env,
