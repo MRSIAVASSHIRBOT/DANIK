@@ -4582,6 +4582,39 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
   return { status: "post_draft_created", postId };
 }
 
+export async function createFrasoPostDraftFromBridge(env, postText, deps = {}) {
+  const ownerChatId = Number(env?.ALLOWED_TELEGRAM_USER_ID);
+  if (!Number.isSafeInteger(ownerChatId) || ownerChatId <= 0) {
+    return { status: "owner_not_configured" };
+  }
+  if (typeof postText !== "string") return { status: "invalid_post" };
+  const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  return createFrasoPostDraft(
+    env,
+    { chatId: ownerChatId, text: "/post " + postText },
+    deps,
+    nowMs,
+  );
+}
+
+export async function getFrasoPostDraftStatus(env, postId) {
+  if (typeof postId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(postId)) {
+    return { status: "invalid_post_id" };
+  }
+  const db = env?.NATIVE_DB;
+  if (!db || typeof db.prepare !== "function") return { status: "unavailable" };
+  const row = await db.prepare(
+    "SELECT post_id, status, expires_at, published_at, telegram_message_id FROM native_channel_post_drafts WHERE post_id = ? AND owner_scope = ?",
+  ).bind(postId, OWNER_SCOPE).first();
+  if (!row) return { status: "not_found" };
+  return {
+    status: String(row.status || "unknown"),
+    expiresAt: Number(row.expires_at || 0),
+    publishedAt: row.published_at == null ? null : Number(row.published_at),
+    telegramMessageId: row.telegram_message_id == null ? null : Number(row.telegram_message_id),
+  };
+}
+
 async function handleFrasoPostCallback(env, update, deps = {}) {
   const callback = update?.callback_query;
   const match = /^elai:post:(confirm|cancel):([0-9a-f-]{36})$/.exec(String(callback?.data || ""));
