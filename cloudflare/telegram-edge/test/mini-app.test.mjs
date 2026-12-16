@@ -26,12 +26,20 @@ function initData(userId = OWNER_ID) {
 }
 
 class MiniAppD1 {
-  constructor() { this.tasks = []; this.memories = []; this.reminders = []; }
+  constructor() { this.tasks = []; this.memories = []; this.reminders = []; this.channelDrafts = new Map(); }
   prepare(sql) {
     const db = this;
     return {
       values: [],
       bind(...values) { this.values = values; return this; },
+      async first() {
+        if (sql.includes("FROM native_channel_post_drafts WHERE post_id = ?")) {
+          const row = db.channelDrafts.get(this.values[0]);
+          if (!row) return null;
+          return { post_id: row.post_id, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
+        }
+        throw new Error("unexpected first query: " + sql);
+      },
       async all() {
         if (sql.includes("FROM native_tasks")) return { results: db.tasks.filter(row => row.owner_scope === "owner" && row.status === "open").slice(0, 20) };
         if (sql.includes("FROM native_memory_items")) return { results: db.memories.filter(row => row.owner_scope === "owner").slice(0, 20) };
@@ -39,6 +47,11 @@ class MiniAppD1 {
         throw new Error("unexpected all query: " + sql);
       },
       async run() {
+        if (sql.includes("INSERT INTO native_channel_post_drafts")) {
+          const [post_id, owner_scope, payload_ciphertext, expires_at, created_at, updated_at] = this.values;
+          db.channelDrafts.set(post_id, { post_id, owner_scope, payload_ciphertext, status: "pending", telegram_message_id: null, expires_at, published_at: null, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
         if (sql.includes("INSERT INTO native_tasks")) {
           const [task_id, owner_scope, title_ciphertext, created_at, updated_at] = this.values;
           db.tasks.push({ task_id, owner_scope, title_ciphertext, status: "open", created_at, updated_at });
