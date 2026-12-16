@@ -4519,9 +4519,9 @@ function configuredFrasoChannel(env) {
 }
 
 async function createFrasoPostDraft(env, message, deps, nowMs) {
-  const text = message.text.replace(/^\\/post(?:@[A-Za-z0-9_]+)?\\s*/i, "").trim();
-  if (!text || text.length > FRASO_POST_MAX_CHARS || text.includes("\\u0000")) {
-    await reply(env, message.chatId, "روش استفاده:\\n/post متن کامل پست\\n\\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد.", deps);
+  const text = message.text.replace(/^\/post(?:@[A-Za-z0-9_]+)?\s*/i, "").trim();
+  if (!text || text.length > FRASO_POST_MAX_CHARS || text.includes("\u0000")) {
+    await reply(env, message.chatId, "روش استفاده:\n/post متن کامل پست\n\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد.", deps);
     return { status: "invalid_post" };
   }
   const channelId = configuredFrasoChannel(env);
@@ -4545,8 +4545,8 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
     return { status: "storage_unavailable" };
   }
 
-  const preview = "📝 پیش‌نمایش پست کانال فراسو\\n\\n" + text +
-    "\\n\\n⏳ این پیش‌نویس تا ۱۵ دقیقه معتبر است. فقط پس از تأیید صریح منتشر می‌شود.";
+  const preview = "📝 پیش‌نمایش پست کانال فراسو\n\n" + text +
+    "\n\n⏳ این پیش‌نویس تا ۱۵ دقیقه معتبر است. فقط پس از تأیید صریح منتشر می‌شود.";
   await reply(env, message.chatId, preview, deps, {
     inline_keyboard: [[
       { text: "✅ تأیید و انتشار در فراسو", callback_data: "elai:post:confirm:" + postId },
