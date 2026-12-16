@@ -4971,6 +4971,8 @@ export async function runNativeScheduled(env, nowMs = Date.now(), deps = {}, opt
       db.prepare("DELETE FROM native_tasks WHERE status = 'done' AND updated_at < ?").bind(nowSeconds - 90 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_reminders WHERE status IN ('sent', 'cancelled', 'failed') AND updated_at < ?").bind(nowSeconds - 30 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_poll_deliveries WHERE created_at < ?").bind(nowSeconds - NATIVE_POLL_DELIVERY_RETENTION_SECONDS).run(),
+db.prepare("UPDATE native_channel_post_drafts SET status = 'delivery_unknown', updated_at = ? WHERE status = 'sending' AND updated_at < ?").bind(nowSeconds, nowSeconds - 120).run(),
+      db.prepare("DELETE FROM native_channel_post_drafts WHERE (status IN ('sent', 'cancelled', 'delivery_unknown') AND updated_at < ?) OR (status = 'pending' AND expires_at < ?)").bind(nowSeconds - 30 * 24 * 60 * 60, nowSeconds - 30 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_business_auto_reply_attempts WHERE attempted_at < ?").bind(nowSeconds - 30 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_business_customer_sessions WHERE expires_at <= ?").bind(nowSeconds).run(),
       db.prepare("DELETE FROM native_business_style_examples WHERE expires_at <= ?").bind(nowSeconds).run(),
