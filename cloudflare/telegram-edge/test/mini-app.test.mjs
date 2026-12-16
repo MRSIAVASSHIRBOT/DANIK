@@ -210,6 +210,55 @@ test("reports Local Bridge liveness without claiming HUB pairing", async () => {
 });
 
 
+test("Mini App Fraso Studio is owner-only and creates a Telegram-confirmed draft", async () => {
+  const page = await buildMiniAppPage().text();
+  assert.ok(page.includes("استودیوی انتشار فراسو"));
+  assert.ok(page.includes("fraso-form"));
+  const env = createEnv();
+  const originalFetch = globalThis.fetch;
+  const telegramCalls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const method = String(input).split("/").pop();
+    const params = JSON.parse(init.body || "{}");
+    telegramCalls.push({ method, params });
+    let result = true;
+    if (method === "getChat") result = { id: -1001234567890, type: "channel" };
+    if (method === "getMe") result = { id: 987654321 };
+    if (method === "getChatMember") result = { status: "administrator", can_post_messages: true };
+    if (method === "sendMessage") result = { message_id: 555 };
+    return new Response(JSON.stringify({ ok: true, result }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "پست آزمایشی فراسو" });
+    assert.equal(response.status, 201);
+    const created = await response.json();
+    assert.equal(created.status, "post_draft_created");
+    assert.equal(created.confirmation, "telegram_owner");
+    const row = env.NATIVE_DB.channelDrafts.get(created.post_id);
+    assert.ok(row);
+    assert.equal(row.status, "pending");
+    assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "پست آزمایشی فراسو");
+    const preview = telegramCalls.find(call => call.method === "sendMessage");
+    assert.ok(preview);
+    assert.equal(preview.params.chat_id, OWNER_ID);
+    assert.ok(preview.params.text.includes("پیش‌نمایش پست کانال فراسو"));
+    assert.equal(telegramCalls.some(call => call.method === "sendMessage" && call.params.chat_id === "@MR_SIAVASH_IR_CIA_BOT"), false);
+    response = await call(env, "/mini-app/api/fraso/drafts/" + created.post_id);
+    const status = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(status.status, "pending");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Mini App Fraso endpoint rejects non-owner and invalid text", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "متن" }, initData(OWNER_ID + 1));
+  assert.equal(response.status, 401);
+  response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: " " });
+  assert.equal(response.status, 400);
+});
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;
