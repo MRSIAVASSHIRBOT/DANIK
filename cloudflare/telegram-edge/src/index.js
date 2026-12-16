@@ -1760,6 +1760,7 @@ async function handleExternalFrasoBridge(request, env, url) {
   if (request.method === "POST" && url.pathname === "/external/fraso/drafts") {
     const parsed = await readBoundedJson(request);
     if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+    if (Object.keys(parsed.value).sort().join(",") !== "text") return json({ error: "invalid_payload" }, 400);
     if (typeof parsed.value.text !== "string" || !parsed.value.text.trim() || parsed.value.text.length > 3800) {
       return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
     }
