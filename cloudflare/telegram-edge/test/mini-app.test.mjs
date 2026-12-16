@@ -112,6 +112,7 @@ function createEnv() {
   return {
     TELEGRAM_BOT_TOKEN: BOT_TOKEN,
     ALLOWED_TELEGRAM_USER_ID: String(OWNER_ID),
+    FRASO_CHANNEL_ID: "@MR_SIAVASH_IR_CIA_BOT",
     QUEUE_ENCRYPTION_KEY: KEY,
     NATIVE_DB: new MiniAppD1(),
     DB,
