@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  handleNativeTelegramCallback,
+  handleNativeTelegramUpdate,
+  decryptConversationPayload,
+} from "../src/native.js";
+
+const OWNER_ID = 123456789;
+const NOW = 1_800_000_000_000;
+const KEY = Buffer.alloc(32, 9).toString("base64url");
+
+class ChannelDraftD1 {
+  constructor() {
+    this.rows = new Map();
+  }
+
+  prepare(sql) {
+    const db = this;
+    let values = [];
+    return {
+      bind(...args) { values = args; return this; },
+      async first() {
+        if (sql.includes("FROM native_channel_post_drafts WHERE post_id = ?")) {
+          const row = db.rows.get(values[0]);
+          return row ? { ...row } : null;
+        }
+        throw new Error("unexpected channel draft first query: " + sql);
+      },
+      async run() {
+        if (sql.startsWith("INSERT INTO native_channel_post_drafts")) {
+          const [postId, ownerScope, ciphertext, expiresAt, createdAt, updatedAt] = values;
+          if (db.rows.has(postId)) return { meta: { changes: 0 } };
+          db.rows.set(postId, {
+            post_id: postId,
+            owner_scope: ownerScope,
+            payload_ciphertext: ciphertext,
+            status: "pending",
+            telegram_message_id: null,
+            expires_at: expiresAt,
+            published_at: null,
+            created_at: createdAt,
+            updated_at: updatedAt,
+          });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'cancelled'")) {
+          const [updatedAt, postId, ownerScope] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "pending") return { meta: { changes: 0 } };
+          row.status = "cancelled";
+          row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'sending'")) {
+          const [updatedAt, postId, ownerScope, now] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "pending" || row.expires_at <= now) return { meta: { changes: 0 } };
+          row.status = "sending";
+          row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'sent'")) {
+          const [messageId, publishedAt, updatedAt, postId, ownerScope] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "sent";
+          row.telegram_message_id = messageId;
+          row.published_at = publishedAt;
+          row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'delivery_unknown'")) {
+          const [updatedAt, postId, ownerScope] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "delivery_unknown";
+          row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        throw new Error("unexpected channel draft run query: " + sql);
+      },
+    };
+  }
+}
+
+function environment(db = new ChannelDraftD1()) {
+  return {
+    ALLOWED_TELEGRAM_USER_ID: String(OWNER_ID),
+    FRASO_CHANNEL_ID: "@MR_SIAVASH_IR_CIA_BOT",
+    QUEUE_ENCRYPTION_KEY: KEY,
+    NATIVE_DB: db,
+  };
+}
+
+function ownerUpdate(text) {
+  return {
+    update_id: 7001,
+    message: {
+      text,
+      from: { id: OWNER_ID },
+      chat: { id: OWNER_ID, type: "private" },
+    },
+  };
+}
+
+function dependencies(calls, overrides = {}) {
+  return {
+    now: () => NOW,
+    sendMessage: async (_env, chatId, text, markup) => calls.push({ kind: "reply", chatId, text, markup }),
+    telegramMethod: async (_env, method, params) => {
+      calls.push({ kind: "telegram", method, params });
+      if (method === "getChat") return { id: -1001234567890, type: "channel" };
+      if (method === "getMe") return { id: 987654321 };
+      if (method === "getChatMember") return { status: "administrator", can_post_messages: true };
+      if (method === "answerCallbackQuery") return true;
+      if (method === "sendMessage") return { message_id: 555 };
+      throw new Error("unexpected Telegram method: " + method);
+    },
+    ...overrides,
+  };
+}
+
+test("owner can create encrypted Fraso draft and publish only after callback confirmation", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls);
+
+  const created = await handleNativeTelegramUpdate(env, ownerUpdate("/post سلام فراسو"), deps);
+  assert.equal(created.status, "post_draft_created");
+  assert.equal(db.rows.size, 1);
+  const row = [...db.rows.values()][0];
+  assert.equal(row.status, "pending");
+  assert.notEqual(row.payload_ciphertext, "سلام فراسو");
+  assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "سلام فراسو");
+
+  const preview = calls.find((call) => call.kind === "reply" && call.markup?.inline_keyboard);
+  assert.ok(preview);
+  const confirmData = preview.markup.inline_keyboard[0][0].callback_data;
+  const callback = {
+    update_id: 7002,
+    callback_query: {
+      id: "callback-1",
+      data: confirmData,
+      from: { id: OWNER_ID },
+      message: { from: { is_bot: true }, chat: { id: OWNER_ID, type: "private" } },
+    },
+  };
+
+  const published = await handleNativeTelegramCallback(env, callback, deps);
+  assert.equal(published.status, "post_published");
+  assert.equal(row.status, "sent");
+  const channelSend = calls.find((call) => call.kind === "telegram" && call.method === "sendMessage");
+  assert.equal(channelSend.params.chat_id, "@MR_SIAVASH_IR_CIA_BOT");
+  assert.equal(channelSend.params.text, "سلام فراسو");
+
+  const repeated = await handleNativeTelegramCallback(env, callback, deps);
+  assert.equal(repeated.status, "post_draft_unavailable");
+  assert.equal(calls.filter((call) => call.kind === "telegram" && call.method === "sendMessage").length, 1);
+});
+
+test("non-owner cannot create a Fraso post draft", async () => {
+  const db = new ChannelDraftD1();
+  const calls = [];
+  const result = await handleNativeTelegramUpdate(environment(db), {
+    update_id: 7003,
+    message: {
+      text: "/post unauthorized",
+      from: { id: 987654321 },
+      chat: { id: 987654321, type: "private" },
+    },
+  }, dependencies(calls));
+  assert.equal(result.status, "owner_only");
+  assert.equal(db.rows.size, 0);
+});
+
+test("Fraso post command refuses to draft when bot lacks channel posting rights", async () => {
+  const db = new ChannelDraftD1();
+  const calls = [];
+  const deps = dependencies(calls, {
+    telegramMethod: async (_env, method) => {
+      if (method === "getChat") return { type: "channel" };
+      if (method === "getMe") return { id: 987654321 };
+      if (method === "getChatMember") return { status: "administrator", can_post_messages: false };
+      throw new Error("unexpected Telegram method: " + method);
+    },
+  });
+  const result = await handleNativeTelegramUpdate(environment(db), ownerUpdate("/post should not be drafted"), deps);
+  assert.equal(result.status, "channel_permission_missing");
+  assert.equal(db.rows.size, 0);
+});

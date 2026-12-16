@@ -154,3 +154,17 @@ export function assertNativeInteractionTable(tableName, queryResult) {
   }
   return true;
 }
+
+
+export function assertNativeChannelPostTable(queryResult) {
+  const columns = d1ColumnNames(queryResult, "native_channel_post_drafts");
+  const required = [
+    "post_id", "owner_scope", "payload_ciphertext", "status",
+    "telegram_message_id", "expires_at", "published_at", "created_at", "updated_at",
+  ];
+  const missing = required.filter((column) => !columns.has(column));
+  if (missing.length) {
+    throw new Error("NATIVE_DB channel-post migration is incomplete; missing columns: " + missing.join(", ") + ".");
+  }
+  return true;
+}
