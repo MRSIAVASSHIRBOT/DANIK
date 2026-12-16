@@ -17,6 +17,7 @@ The production Telegram Worker is currently running `TELEGRAM_RUNTIME_MODE=nativ
 - `ALLOWED_TELEGRAM_USER_ID`: numeric owner ID.
 - `TELEGRAM_WEBHOOK_URL`: HTTPS URL ending in `/telegram/webhook`.
 - `TELEGRAM_RUNTIME_MODE=native`.
+- `FRASO_CHANNEL_ID`: non-secret channel username or numeric channel ID used only by the owner-approved `/post` flow. The deployment workflow configures the current Fraso channel target.
 - `AI_MODEL`: default Workers AI model ID.
 - `AI_ALLOWED_MODELS`: optional comma-separated allowlist (maximum eight model IDs); `/model MODEL_ID` can select only from this list, and the owner selection is stored in the dedicated native D1 table.
 
@@ -81,6 +82,7 @@ A successful Worker deployment proves only that the edge runtime is updated. It 
 - Encrypted notes: `/memory TEXT`, `/memories`, `/forget MEMORY_ID`.
 - Reminders: `/remind ISO-8601 | TEXT`, `/reminders`, `/cancelremind REMINDER_ID`.
 - Interactive: `/poll QUESTION | OPTION 1 ; OPTION 2` and `/quiz QUESTION | CORRECT OPTION ; OTHER OPTION`.
+- Fraso publishing: `/post TEXT` creates an encrypted, owner-only draft and checks that the configured target is a channel where this bot is an administrator with `can_post_messages`. The draft is published only after the owner presses the explicit confirmation button; `/post` never publishes immediately. Drafts expire after 15 minutes. A Telegram timeout or ambiguous result is quarantined as `delivery_unknown` and is never automatically retried, to avoid duplicate posts.
 - Telegram Business: `/biz` panel, `/bizpause` emergency stop, `/bizstatus`, owner-only `/biztestai` synthetic Workers AI Binding probe, `/bizassist on|off`, `/bizautonomy off|draft|allowlist|all`, `/bizstyle on|off|status|add`, `/bizcontacts`, `/bizreport`, `/bizquick [list|add|del]`, `/bizreadmode on|off`, `/bizafk`, `/bizbio`, `/bizname`. On a replied Business customer message, `/bizcontact allow|block|default`, `/bizforget`, `/bizsuggest`, `/bizquick KEY`, `/bizread`, `/bizsticker`, `/bizsummarize`, and `/biztranslate LANGUAGE` operate only on that replied message.
 
 The owner-only `/persona` command stores one fixed response-style key (`balanced`, `concise`, or `technical`) in the native D1. The setting is read only for the owner's private model context; public requests keep the unchanged baseline prompt. Unknown values fall back to `balanced`, and free-form prompt text is never persisted. Migration `0009_native_owner_preferences.sql` creates the constrained preferences table.
