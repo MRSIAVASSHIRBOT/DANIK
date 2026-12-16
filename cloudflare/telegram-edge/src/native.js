@@ -4509,6 +4509,142 @@ async function handleNativeSelfCenterCommand(env, message, deps = {}) {
 }
 
 
+
+const FRASO_POST_MAX_CHARS = 3800;
+const FRASO_POST_TTL_SECONDS = 15 * 60;
+
+function configuredFrasoChannel(env) {
+  const target = typeof env?.FRASO_CHANNEL_ID === "string" ? env.FRASO_CHANNEL_ID.trim() : "";
+  return /^@[A-Za-z0-9_]{5,32}$/.test(target) || /^-100\\d{5,17}$/.test(target) ? target : null;
+}
+
+async function createFrasoPostDraft(env, message, deps, nowMs) {
+  const text = message.text.replace(/^\\/post(?:@[A-Za-z0-9_]+)?\\s*/i, "").trim();
+  if (!text || text.length > FRASO_POST_MAX_CHARS || text.includes("\\u0000")) {
+    await reply(env, message.chatId, "روش استفاده:\\n/post متن کامل پست\\n\\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد.", deps);
+    return { status: "invalid_post" };
+  }
+  const channelId = configuredFrasoChannel(env);
+  if (!channelId) {
+    await reply(env, message.chatId, "مقصد کانال فراسو هنوز در تنظیمات انتشار ثبت نشده است.", deps);
+    return { status: "not_configured" };
+  }
+  if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function" || !env.QUEUE_ENCRYPTION_KEY) {
+    await reply(env, message.chatId, "ذخیره‌سازی امن پیش‌نویس انتشار در دسترس نیست؛ پستی ارسال نشد.", deps);
+    return { status: "unavailable" };
+  }
+  const nowSeconds = Math.floor(nowMs / 1000);
+  const postId = crypto.randomUUID();
+  try {
+    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY);
+    await env.NATIVE_DB.prepare(
+      "INSERT INTO native_channel_post_drafts (post_id, owner_scope, payload_ciphertext, status, expires_at, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, ?)",
+    ).bind(postId, OWNER_SCOPE, ciphertext, nowSeconds + FRASO_POST_TTL_SECONDS, nowSeconds, nowSeconds).run();
+  } catch {
+    await reply(env, message.chatId, "ثبت امن پیش‌نویس ممکن نشد؛ پستی ارسال نشد.", deps);
+    return { status: "storage_unavailable" };
+  }
+
+  const preview = "📝 پیش‌نمایش پست کانال فراسو\\n\\n" + text +
+    "\\n\\n⏳ این پیش‌نویس تا ۱۵ دقیقه معتبر است. فقط پس از تأیید صریح منتشر می‌شود.";
+  await reply(env, message.chatId, preview, deps, {
+    inline_keyboard: [[
+      { text: "✅ تأیید و انتشار در فراسو", callback_data: "elai:post:confirm:" + postId },
+      { text: "لغو", callback_data: "elai:post:cancel:" + postId },
+    ]],
+  });
+  return { status: "post_draft_created", postId };
+}
+
+async function handleFrasoPostCallback(env, update, deps = {}) {
+  const callback = update?.callback_query;
+  const match = /^elai:post:(confirm|cancel):([0-9a-f-]{36})$/.exec(String(callback?.data || ""));
+  const userId = Number(callback?.from?.id);
+  const chat = callback?.message?.chat;
+  const expectedOwner = Number(env.ALLOWED_TELEGRAM_USER_ID);
+  if (
+    !match ||
+    typeof callback?.id !== "string" ||
+    !Number.isSafeInteger(userId) ||
+    userId <= 0 ||
+    userId !== expectedOwner ||
+    chat?.type !== "private" ||
+    Number(chat.id) !== userId ||
+    callback.message?.from?.is_bot !== true
+  ) {
+    if (typeof callback?.id === "string") {
+      await callTelegramLookupApi(env, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: "این دکمه معتبر نیست یا فقط برای مالک ربات فعال است.",
+        show_alert: true,
+      }, deps);
+    }
+    return { status: "callback_rejected" };
+  }
+
+  await callTelegramLookupApi(env, "answerCallbackQuery", { callback_query_id: callback.id }, deps);
+  const [, action, postId] = match;
+  const db = env.NATIVE_DB;
+  if (!db || typeof db.prepare !== "function") {
+    await reply(env, chat.id, "ذخیره‌سازی انتشار در دسترس نیست؛ هیچ پستی ارسال نشد.", deps);
+    return { status: "unavailable" };
+  }
+  const nowSeconds = Math.floor((typeof deps.now === "function" ? deps.now() : Date.now()) / 1000);
+  const row = await db.prepare(
+    "SELECT post_id, payload_ciphertext, status, expires_at FROM native_channel_post_drafts WHERE post_id = ? AND owner_scope = ?",
+  ).bind(postId, OWNER_SCOPE).first();
+  if (!row || row.status !== "pending" || Number(row.expires_at) <= nowSeconds) {
+    await reply(env, chat.id, "این پیش‌نویس منقضی شده یا قبلاً تعیین تکلیف شده است.", deps);
+    return { status: "post_draft_unavailable" };
+  }
+
+  if (action === "cancel") {
+    await db.prepare(
+      "UPDATE native_channel_post_drafts SET status = 'cancelled', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'pending'",
+    ).bind(nowSeconds, postId, OWNER_SCOPE).run();
+    await reply(env, chat.id, "پیش‌نویس پست لغو شد؛ چیزی در کانال منتشر نشد.", deps);
+    return { status: "post_cancelled" };
+  }
+
+  const claim = await db.prepare(
+    "UPDATE native_channel_post_drafts SET status = 'sending', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'pending' AND expires_at > ?",
+  ).bind(nowSeconds, postId, OWNER_SCOPE, nowSeconds).run();
+  if (Number(claim?.meta?.changes || 0) !== 1) {
+    await reply(env, chat.id, "این پیش‌نویس قبلاً تأیید یا مصرف شده است؛ برای جلوگیری از انتشار تکراری اقدامی انجام نشد.", deps);
+    return { status: "post_already_claimed" };
+  }
+
+  const channelId = configuredFrasoChannel(env);
+  if (!channelId) {
+    await db.prepare(
+      "UPDATE native_channel_post_drafts SET status = 'delivery_unknown', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
+    ).bind(nowSeconds, postId, OWNER_SCOPE).run();
+    await reply(env, chat.id, "مقصد کانال در تنظیمات موجود نیست؛ وضعیت ارسال نامشخص ثبت شد و تلاش خودکار تکرار نمی‌شود.", deps);
+    return { status: "not_configured" };
+  }
+
+  try {
+    const text = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
+    const sent = await callTelegramLookupApi(env, "sendMessage", {
+      chat_id: channelId,
+      text,
+      disable_web_page_preview: true,
+    }, deps);
+    await db.prepare(
+      "UPDATE native_channel_post_drafts SET status = 'sent', telegram_message_id = ?, published_at = ?, updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
+    ).bind(Number(sent?.message_id || 0), nowSeconds, nowSeconds, postId, OWNER_SCOPE).run();
+    await reply(env, chat.id, "✅ پست با موفقیت در کانال فراسو منتشر شد. شناسه پیام: " + String(sent?.message_id || "نامشخص"), deps);
+    return { status: "post_published", messageId: sent?.message_id || null };
+  } catch {
+    await db.prepare(
+      "UPDATE native_channel_post_drafts SET status = 'delivery_unknown', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
+    ).bind(nowSeconds, postId, OWNER_SCOPE).run();
+    await reply(env, chat.id, "نتیجه ارسال از تلگرام قطعی نیست. برای جلوگیری از پست تکراری، ارسال خودکار دوباره انجام نمی‌شود؛ کانال را بررسی کن.", deps);
+    return { status: "post_delivery_unknown" };
+  }
+}
+
+
 export async function handleNativeTelegramUpdate(env, update, deps = {}) {
   if (update?.widget_query) return handleNativeWidgetQuery(env, update, deps);
   const inlineQuery = authorizeNativeInlineQuery(update);
@@ -4602,6 +4738,7 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
     await reply(env, message.chatId, "این فرمان فقط برای مالک ربات و فضای خصوصی او فعال است؛ ابزارهای عمومی را با /menu ببین.", deps);
     return { status: "owner_only" };
   }
+  if (command === "/post") return createFrasoPostDraft(env, message, deps, nowMs);
   if (command === "/self") return handleNativeSelfCenterCommand(env, message, deps);
   if (command === "/biz") return handleNativeBusinessPanel(env, message, deps, nowMs);
   if (command === "/bizpause") return handleNativeBusinessPauseCommand(env, message, deps, nowMs);
@@ -4768,6 +4905,9 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
 export async function handleNativeTelegramCallback(env, update, deps = {}) {
   const callback = update?.callback_query;
   if (!callback || typeof callback !== "object") return { status: "ignored" };
+  if (typeof callback.data === "string" && callback.data.startsWith("elai:post:")) {
+    return handleFrasoPostCallback(env, update, deps);
+  }
   const routes = new Map([
     ["elai:menu", "/menu"],
     ["elai:profile", "/me"],
