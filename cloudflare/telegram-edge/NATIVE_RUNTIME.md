@@ -36,6 +36,8 @@ The Worker exposes an optional server-to-server bridge for trusted external clie
 
 The API is a backend adapter, not yet a ChatGPT-connected app. A remote MCP adapter or an eligible ChatGPT custom-app connection is a separate integration layer and must be validated independently.
 
+The owner-authenticated Telegram Mini App at `/app` also includes a **Fraso Studio** tab. It uses the verified Telegram Web App session (owner ID is checked server-side), creates drafts through the same encrypted workflow, and displays delivery status. This is the interactive web-console fallback when a ChatGPT custom-app connection is unavailable; it does not expose a bridge key to browser JavaScript.
+
 ## Supported Cloudflare-native Telegram experience
 
 The production Native Worker accepts Telegram **private-chat** messages. Every private user receives the public assistant and the public command set. Owner-only commands are accepted only from the configured owner in that owner's private chat. Group, supergroup and channel messages are outside this native conversation runtime.
