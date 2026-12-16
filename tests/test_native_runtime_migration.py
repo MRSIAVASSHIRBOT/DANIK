@@ -50,6 +50,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "native_business_automation_logs",
             "native_interaction_settings",
             "native_interaction_records",
+            "native_channel_post_drafts",
         }
 
         conversation_columns = {
@@ -76,6 +77,16 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "record_id", "owner_scope", "kind", "payload_ciphertext", "status", "created_at", "updated_at"
         }
         assert "plaintext" not in interaction_record_columns
+
+        channel_post_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_channel_post_drafts)")
+        }
+        assert channel_post_columns == {
+            "post_id", "owner_scope", "payload_ciphertext", "status",
+            "telegram_message_id", "expires_at", "published_at", "created_at", "updated_at",
+        }
+        assert "plaintext" not in channel_post_columns
         database.execute(
             "INSERT INTO native_interaction_settings (owner_scope, enabled, updated_at) VALUES (?, ?, ?)",
             ("owner", 1, 100),
@@ -136,6 +147,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "idx_native_business_automation_logs_created",
             "idx_native_business_automation_logs_expiry",
             "idx_native_interaction_records_owner_kind",
+            "idx_native_channel_post_drafts_status_expiry",
         }
 
         business_connection_columns = {
