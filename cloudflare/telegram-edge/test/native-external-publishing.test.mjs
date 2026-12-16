@@ -135,6 +135,17 @@ test("external bridge rejects an incorrect key before parsing or acting", async 
   assert.deepEqual(await response.json(), { error: "unauthorized" });
 });
 
+test("external bridge rejects unexpected payload fields", async () => {
+  const key = "c".repeat(48);
+  const request = new Request("https://worker.example/external/fraso/drafts", {
+    method: "POST",
+    headers: { "content-type": "application/json", "X-ELAI-Bridge-Key": key },
+    body: JSON.stringify({ text: "hello", publish_now: true }),
+  });
+  const response = await worker.fetch(request, { CHATGPT_BRIDGE_SECRET: key });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "invalid_payload" });
+});
 test("external bridge validates post text before contacting Telegram", async () => {
   const request = new Request("https://worker.example/external/fraso/drafts", {
     method: "POST",
