@@ -26,12 +26,20 @@ function initData(userId = OWNER_ID) {
 }
 
 class MiniAppD1 {
-  constructor() { this.tasks = []; this.memories = []; this.reminders = []; }
+  constructor() { this.tasks = []; this.memories = []; this.reminders = []; this.channelDrafts = new Map(); }
   prepare(sql) {
     const db = this;
     return {
       values: [],
       bind(...values) { this.values = values; return this; },
+      async first() {
+        if (sql.includes("FROM native_channel_post_drafts WHERE post_id = ?")) {
+          const row = db.channelDrafts.get(this.values[0]);
+          if (!row) return null;
+          return { post_id: row.post_id, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
+        }
+        throw new Error("unexpected first query: " + sql);
+      },
       async all() {
         if (sql.includes("FROM native_tasks")) return { results: db.tasks.filter(row => row.owner_scope === "owner" && row.status === "open").slice(0, 20) };
         if (sql.includes("FROM native_memory_items")) return { results: db.memories.filter(row => row.owner_scope === "owner").slice(0, 20) };
@@ -39,6 +47,11 @@ class MiniAppD1 {
         throw new Error("unexpected all query: " + sql);
       },
       async run() {
+        if (sql.includes("INSERT INTO native_channel_post_drafts")) {
+          const [post_id, owner_scope, payload_ciphertext, expires_at, created_at, updated_at] = this.values;
+          db.channelDrafts.set(post_id, { post_id, owner_scope, payload_ciphertext, status: "pending", telegram_message_id: null, expires_at, published_at: null, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
         if (sql.includes("INSERT INTO native_tasks")) {
           const [task_id, owner_scope, title_ciphertext, created_at, updated_at] = this.values;
           db.tasks.push({ task_id, owner_scope, title_ciphertext, status: "open", created_at, updated_at });
@@ -99,6 +112,7 @@ function createEnv() {
   return {
     TELEGRAM_BOT_TOKEN: BOT_TOKEN,
     ALLOWED_TELEGRAM_USER_ID: String(OWNER_ID),
+    FRASO_CHANNEL_ID: "@MR_SIAVASH_IR_CIA_BOT",
     QUEUE_ENCRYPTION_KEY: KEY,
     NATIVE_DB: new MiniAppD1(),
     DB,
@@ -197,6 +211,55 @@ test("reports Local Bridge liveness without claiming HUB pairing", async () => {
 });
 
 
+test("Mini App Fraso Studio is owner-only and creates a Telegram-confirmed draft", async () => {
+  const page = await buildMiniAppPage().text();
+  assert.ok(page.includes("استودیوی انتشار فراسو"));
+  assert.ok(page.includes("fraso-form"));
+  const env = createEnv();
+  const originalFetch = globalThis.fetch;
+  const telegramCalls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const method = String(input).split("/").pop();
+    const params = JSON.parse(init.body || "{}");
+    telegramCalls.push({ method, params });
+    let result = true;
+    if (method === "getChat") result = { id: -1001234567890, type: "channel" };
+    if (method === "getMe") result = { id: 987654321 };
+    if (method === "getChatMember") result = { status: "administrator", can_post_messages: true };
+    if (method === "sendMessage") result = { message_id: 555 };
+    return new Response(JSON.stringify({ ok: true, result }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "پست آزمایشی فراسو" });
+    assert.equal(response.status, 201);
+    const created = await response.json();
+    assert.equal(created.status, "post_draft_created");
+    assert.equal(created.confirmation, "telegram_owner");
+    const row = env.NATIVE_DB.channelDrafts.get(created.post_id);
+    assert.ok(row);
+    assert.equal(row.status, "pending");
+    assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "پست آزمایشی فراسو");
+    const preview = telegramCalls.find(call => call.method === "sendMessage");
+    assert.ok(preview);
+    assert.equal(preview.params.chat_id, OWNER_ID);
+    assert.ok(preview.params.text.includes("پیش‌نمایش پست کانال فراسو"));
+    assert.equal(telegramCalls.some(call => call.method === "sendMessage" && call.params.chat_id === "@MR_SIAVASH_IR_CIA_BOT"), false);
+    response = await call(env, "/mini-app/api/fraso/drafts/" + created.post_id);
+    const status = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(status.status, "pending");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Mini App Fraso endpoint rejects non-owner and invalid text", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "متن" }, initData(OWNER_ID + 1));
+  assert.equal(response.status, 401);
+  response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: " " });
+  assert.equal(response.status, 400);
+});
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;

@@ -1,4 +1,4 @@
-import { authorizeNativeMessage, handleNativeBusinessCallback, handleNativeBusinessUpdate, handleNativeTelegramCallback, handleNativeTelegramUpdate, parseNativeCommand, runNativeScheduled } from "./native.js";
+import { authorizeNativeMessage, createFrasoPostDraftFromBridge, getFrasoPostDraftStatus, handleNativeBusinessCallback, handleNativeBusinessUpdate, handleNativeTelegramCallback, handleNativeTelegramUpdate, parseNativeCommand, runNativeScheduled } from "./native.js";
 import { MAX_TRANSCRIPTION_AUDIO_BYTES, transcribeAudioBuffer } from "./speech_transcription.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 import { buildMiniAppPage, handleMiniAppApi } from "./mini_app.js";
@@ -1748,6 +1748,52 @@ async function bridgeComplete(env, payload) {
   return json({ ok: true });
 }
 
+async function handleExternalFrasoBridge(request, env, url) {
+  if (typeof env.CHATGPT_BRIDGE_SECRET !== "string" || env.CHATGPT_BRIDGE_SECRET.length < 32) {
+    return json({ error: "bridge_not_configured" }, 503);
+  }
+  const suppliedKey = request.headers.get("X-ELAI-Bridge-Key") || "";
+  if (!constantTimeEqual(suppliedKey, env.CHATGPT_BRIDGE_SECRET)) {
+    return json({ error: "unauthorized" }, 401);
+  }
+
+  if (request.method === "POST" && url.pathname === "/external/fraso/drafts") {
+    const parsed = await readBoundedJson(request);
+    if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+    if (Object.keys(parsed.value).sort().join(",") !== "text") return json({ error: "invalid_payload" }, 400);
+    if (typeof parsed.value.text !== "string" || !parsed.value.text.trim() || parsed.value.text.length > 3800) {
+      return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
+    }
+    try {
+      const result = await createFrasoPostDraftFromBridge(env, parsed.value.text);
+      if (result.status === "post_draft_created") {
+        return json({ ok: true, status: result.status, post_id: result.postId, confirmation: "telegram_owner" }, 201);
+      }
+      const statusCode = result.status === "invalid_post" ? 400
+        : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
+        : result.status === "not_configured" || result.status === "owner_not_configured" ? 503
+        : 502;
+      return json({ ok: false, status: result.status }, statusCode);
+    } catch {
+      return json({ error: "draft_creation_failed" }, 502);
+    }
+  }
+
+  const match = /^\/external\/fraso\/drafts\/([0-9a-f-]{36})$/i.exec(url.pathname);
+  if (request.method === "GET" && match) {
+    try {
+      const result = await getFrasoPostDraftStatus(env, match[1]);
+      if (result.status === "not_found") return json({ error: "draft_not_found" }, 404);
+      if (result.status === "unavailable") return json({ error: "storage_unavailable" }, 503);
+      if (result.status === "invalid_post_id") return json({ error: "invalid_post_id" }, 400);
+      return json({ ok: true, ...result });
+    } catch {
+      return json({ error: "draft_status_unavailable" }, 502);
+    }
+  }
+  return json({ error: "method_not_allowed" }, 405);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1775,6 +1821,9 @@ export default {
       } catch {
         return json({ error: "audio_output_unavailable" }, 502);
       }
+    }
+    if (url.pathname === "/external/fraso/drafts" || url.pathname.startsWith("/external/fraso/drafts/")) {
+      return await handleExternalFrasoBridge(request, env, url);
     }
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ status: "ok", service: "mr-siavash-el-ir-bot-edge" });

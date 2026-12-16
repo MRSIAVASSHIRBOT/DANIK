@@ -1,4 +1,4 @@
-import { decryptConversationPayload, encryptConversationPayload, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 
 const OWNER_SCOPE = "owner";
@@ -36,7 +36,7 @@ h1{font-size:24px;line-height:1.55;margin:9px 0 7px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
 .stat{border:1px solid var(--line);background:rgba(25,35,51,.88);border-radius:17px;padding:13px}
 .stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.stat span{font-size:11px;color:var(--muted);display:block;margin-top:6px}
-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:18px 0 13px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:18px 0 13px}
 nav button{border:1px solid var(--line);background:#172131;color:#b9c6d6;border-radius:13px;padding:12px 4px;font-size:12px}
 nav button[aria-current="page"]{background:#30445e;color:#f1f6fc;border-color:#7892b1}
 .panel{display:none;border:1px solid var(--line);background:rgba(25,35,51,.96);border-radius:20px;padding:17px}
@@ -61,7 +61,7 @@ textarea{min-height:82px;resize:vertical;line-height:1.8}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:auto;background:#26394f;border:1px solid #7892b1;color:#f2f6fc;border-radius:13px;padding:12px 14px;box-shadow:0 10px 35px #0008;font-size:12px;display:none;z-index:5}
 footer{text-align:center;color:#8392a5;font-size:10px;line-height:1.8;padding:18px 8px}
 [hidden]{display:none!important}
-@media(min-width:620px){body{padding-left:22px;padding-right:22px}.hero{padding:27px}.panel{padding:22px}h1{font-size:28px}}
+@media(min-width:620px){body{padding-left:22px;padding-right:22px}.hero{padding:27px}.panel{padding:22px}h1{font-size:28px}nav{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -86,6 +86,7 @@ footer{text-align:center;color:#8392a5;font-size:10px;line-height:1.8;padding:18
   <button type="button" data-tab="memories">یادداشت‌ها</button>
   <button type="button" data-tab="reminders">یادآورها</button>
   <button type="button" data-tab="commands">فرمان‌ها</button>
+  <button type="button" data-tab="fraso">فراسو</button>
 </nav>
 <section class="panel active" id="panel-overview">
   <div class="panel-head"><div><h2>خلاصه فضای شخصی</h2><p>اطلاعات فقط برای حساب مالک ربات نمایش داده می‌شود.</p></div></div>
@@ -123,6 +124,18 @@ footer{text-align:center;color:#8392a5;font-size:10px;line-height:1.8;padding:18
   </form>
   <div class="items" id="reminder-list"><div class="empty">یادآور فعالی وجود ندارد.</div></div>
 </section>
+<section class="panel" id="panel-fraso">
+  <div class="panel-head"><div><h2>استودیوی انتشار فراسو</h2><p>پیش‌نویس را بساز؛ تأیید نهایی در گفت‌وگوی خصوصی تلگرام انجام می‌شود.</p></div></div>
+  <form id="fraso-form">
+    <label for="fraso-text">متن پست کانال</label>
+    <textarea id="fraso-text" name="text" maxlength="3800" required placeholder="متن پست فراسو را اینجا بنویس…"></textarea>
+    <div class="item-meta"><span id="fraso-character-count">۰ / ۳۸۰۰</span><span>فقط متن در این نسخه</span></div>
+    <button class="primary" id="fraso-submit" type="submit">ساخت پیش‌نویس و ارسال برای تأیید</button>
+  </form>
+  <article class="item" id="fraso-status" aria-live="polite"><div class="item-main">هنوز پیش‌نویسی ساخته نشده است.</div><div class="item-meta"><span>انتشار مستقیم از این صفحه غیرفعال است.</span></div></article>
+  <div class="item-actions"><button class="secondary" id="refresh-fraso-status" type="button" disabled>به‌روزرسانی وضعیت</button></div>
+  <p class="notice">پس از ساخت پیش‌نویس، ربات یک پیام خصوصی شامل پیش‌نمایش و دکمه‌های «تأیید و انتشار» و «لغو» می‌فرستد. تا وقتی تأیید نکنی، چیزی در کانال منتشر نمی‌شود.</p>
+</section>
 <section class="panel" id="panel-commands">
   <div class="panel-head"><div><h2>فرمان‌های ربات</h2><p>فهرست به‌روز فرمان‌های عمومی و مالک؛ اجرای فرمان در گفت‌وگوی تلگرام انجام می‌شود.</p></div></div>
   <div class="command-toolbar">
@@ -140,8 +153,8 @@ footer{text-align:center;color:#8392a5;font-size:10px;line-height:1.8;padding:18
 "use strict";
 var tg=window.Telegram&&window.Telegram.WebApp;
 var initData=tg&&typeof tg.initData==="string"?tg.initData:"";
-var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,hubPairing:null};
-var panels=["overview","tasks","memories","reminders","commands"];
+var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,hubPairing:null,frasoDraftId:null};
+var panels=["overview","tasks","memories","reminders","commands","fraso"];
 var toastTimer=null;
 var connection=document.getElementById("connection");
 function showToast(message){var node=document.getElementById("toast");node.textContent=message;node.style.display="block";if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(function(){node.style.display="none"},3200)}
@@ -163,6 +176,10 @@ async function refresh(){var data=await api("/mini-app/api/dashboard","GET");sta
 function setDateMinimum(){var value=new Date(Date.now()+60000);value.setMinutes(value.getMinutes()-value.getTimezoneOffset());document.getElementById("reminder-date").min=value.toISOString().slice(0,16)}
 document.querySelector("nav").addEventListener("click",function(event){var button=event.target.closest("button[data-tab]");if(!button)return;showPanel(button.dataset.tab);if(button.dataset.tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد. اتصال را بررسی کن.")})});
 document.getElementById("command-search").addEventListener("input",renderCommands);
+document.getElementById("fraso-text").addEventListener("input",function(){document.getElementById("fraso-character-count").textContent=String(this.value.length)+" / ۳۸۰۰"});
+async function refreshFrasoStatus(){if(!state.frasoDraftId)return;var data=await api("/mini-app/api/fraso/drafts/"+encodeURIComponent(state.frasoDraftId),"GET");var root=document.getElementById("fraso-status");root.replaceChildren();var labels={pending:"پیش‌نویس در انتظار تأیید تلگرامی است.",sending:"در حال ارسال…",sent:"پست با موفقیت در کانال منتشر شده است.",cancelled:"پیش‌نویس لغو شده است.",delivery_unknown:"نتیجه ارسال قطعی نیست؛ کانال را بررسی کن و دوباره ارسال نکن.",unknown:"وضعیت پیش‌نویس مشخص نیست."};root.appendChild(element("div","item-main",labels[data.status]||labels.unknown));var details=[];if(data.telegramMessageId)details.push("شناسه پیام: "+data.telegramMessageId);if(data.expiresAt&&data.status==="pending")details.push("اعتبار تا: "+localDate(data.expiresAt));if(data.publishedAt)details.push("زمان انتشار: "+localDate(data.publishedAt));root.appendChild(element("div","item-meta",details.join(" · ")||"شناسه پیش‌نویس: "+state.frasoDraftId));}
+document.getElementById("refresh-fraso-status").addEventListener("click",function(){refreshFrasoStatus().then(function(){showToast("وضعیت به‌روزرسانی شد.")}).catch(function(){showToast("دریافت وضعیت پیش‌نویس ناموفق بود.")})});
+document.getElementById("fraso-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("fraso-text");var postText=input.value.trim();var button=document.getElementById("fraso-submit");if(!postText)return;button.disabled=true;try{var data=await api("/mini-app/api/fraso/drafts","POST",{text:postText});state.frasoDraftId=data.post_id;document.getElementById("refresh-fraso-status").disabled=false;await refreshFrasoStatus();showToast("پیش‌نویس ساخته شد؛ پیام تأیید را در تلگرام بررسی کن.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(error){showToast(error&&error.message==="channel_permission_missing"?"ربات مجوز انتشار در کانال ندارد.":"ساخت پیش‌نویس انجام نشد؛ اتصال و دسترسی کانال را بررسی کن.")}finally{button.disabled=false}});
 document.getElementById("close-mini-app").addEventListener("click",function(){if(tg&&typeof tg.close==="function")tg.close()});
 document.addEventListener("click",async function(event){var button=event.target.closest(\'button[data-action="copy-command"]\');if(!button)return;var value="/"+button.dataset.command;if(!/^\\/[a-z0-9_]{1,32}$/.test(value))return;try{if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){await navigator.clipboard.writeText(value)}else{var field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();var copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("clipboard_unavailable")}showToast("فرمان "+value+" کپی شد؛ آن را در گفت‌وگوی ربات ارسال کن.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("کپی خودکار در این مرورگر پشتیبانی نشد.")}});
 document.getElementById("task-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("task-title");var title=input.value.trim();if(!title)return;try{await api("/mini-app/api/tasks","POST",{title:title});input.value="";await refresh();showToast("کار ثبت شد.")}catch(_){showToast("ثبت کار انجام نشد. اتصال را بررسی کن.")}});
@@ -352,6 +369,30 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       return json({ ok: true, ...await dashboardData(env) });
     }
 
+    if (path === "/mini-app/api/fraso/drafts") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      if (Object.keys(parsed.value).sort().join(",") !== "text") return json({ error: "invalid_payload" }, 400);
+      const postText = typeof parsed.value.text === "string" ? parsed.value.text : "";
+      if (!postText.trim() || postText.length > 3800) return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
+      const result = await createFrasoPostDraftFromBridge(env, postText);
+      if (result.status === "post_draft_created") return json({ ok: true, status: result.status, post_id: result.postId, confirmation: "telegram_owner" }, 201);
+      const statusCode = result.status === "invalid_post" ? 400
+        : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
+        : ["not_configured", "owner_not_configured", "unavailable"].includes(result.status) ? 503
+        : 502;
+      return json({ error: result.status }, statusCode);
+    }
+    const frasoDraftMatch = path.match(/^\/mini-app\/api\/fraso\/drafts\/([0-9a-f-]{36})$/i);
+    if (frasoDraftMatch) {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+      const result = await getFrasoPostDraftStatus(env, frasoDraftMatch[1]);
+      if (result.status === "not_found") return json({ error: "not_found" }, 404);
+      if (result.status === "unavailable") return json({ error: "storage_unavailable" }, 503);
+      if (result.status === "invalid_post_id") return json({ error: "invalid_post_id" }, 400);
+      return json({ ok: true, ...result });
+    }
     if (path === "/mini-app/api/tasks") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
