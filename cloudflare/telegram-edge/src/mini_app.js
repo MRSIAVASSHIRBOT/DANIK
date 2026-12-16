@@ -369,6 +369,30 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       return json({ ok: true, ...await dashboardData(env) });
     }
 
+    if (path === "/mini-app/api/fraso/drafts") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      if (Object.keys(parsed.value).sort().join(",") !== "text") return json({ error: "invalid_payload" }, 400);
+      const postText = typeof parsed.value.text === "string" ? parsed.value.text : "";
+      if (!postText.trim() || postText.length > 3800) return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
+      const result = await createFrasoPostDraftFromBridge(env, postText);
+      if (result.status === "post_draft_created") return json({ ok: true, status: result.status, post_id: result.postId, confirmation: "telegram_owner" }, 201);
+      const statusCode = result.status === "invalid_post" ? 400
+        : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
+        : ["not_configured", "owner_not_configured", "unavailable"].includes(result.status) ? 503
+        : 502;
+      return json({ error: result.status }, statusCode);
+    }
+    const frasoDraftMatch = path.match(/^\/mini-app\/api\/fraso\/drafts\/([0-9a-f-]{36})$/i);
+    if (frasoDraftMatch) {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+      const result = await getFrasoPostDraftStatus(env, frasoDraftMatch[1]);
+      if (result.status === "not_found") return json({ error: "not_found" }, 404);
+      if (result.status === "unavailable") return json({ error: "storage_unavailable" }, 503);
+      if (result.status === "invalid_post_id") return json({ error: "invalid_post_id" }, 400);
+      return json({ ok: true, ...result });
+    }
     if (path === "/mini-app/api/tasks") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
