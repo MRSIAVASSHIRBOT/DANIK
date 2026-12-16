@@ -138,6 +138,12 @@ class ProductivityD1 {
           if (row) { row.status = "sent"; row.updated_at = updated_at; row.sent_at = sent_at; row.lease_until = 0; }
           return { meta: { changes: row ? 1 : 0 } };
         }
+        if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'delivery_unknown'")) {
+          return { meta: { changes: 0 } };
+        }
+        if (sql.startsWith("DELETE FROM native_channel_post_drafts")) {
+          return { meta: { changes: 0 } };
+        }
         throw new Error("unexpected run query: " + sql);
       },
     };
