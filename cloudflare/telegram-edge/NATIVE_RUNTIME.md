@@ -23,6 +23,19 @@ The production Telegram Worker is currently running `TELEGRAM_RUNTIME_MODE=nativ
 
 The Worker does not read or print secret values. Never place secrets in Wrangler vars or source files.
 
+### External Fraso publishing bridge
+
+The Worker exposes an optional server-to-server bridge for trusted external clients:
+
+- `POST /external/fraso/drafts` accepts a JSON body containing `text` and requires the dedicated `X-ELAI-Bridge-Key` header.
+- `GET /external/fraso/drafts/{post_id}` returns delivery metadata only; it never returns the decrypted post body.
+- The endpoint requires the separate `CHATGPT_BRIDGE_SECRET` Worker secret (minimum 32 characters). It must not reuse `BRIDGE_SHARED_SECRET`, Telegram credentials, or the queue encryption key.
+- Creating a draft reuses the native encrypted D1 Fraso draft flow and sends the owner a private Telegram preview with explicit confirm/cancel buttons. The external API cannot publish directly.
+- A successful HTTP response means a draft was created, not that a channel post was published. Publication is complete only after the owner confirms in Telegram and the existing callback handler records `sent`.
+- Do not expose the bridge key in browser JavaScript, public site assets, URLs, source control, or logs. A website client must authenticate through a server-side trusted boundary; it must never embed this key in a static frontend.
+
+The API is a backend adapter, not yet a ChatGPT-connected app. A remote MCP adapter or an eligible ChatGPT custom-app connection is a separate integration layer and must be validated independently.
+
 ## Supported Cloudflare-native Telegram experience
 
 The production Native Worker accepts Telegram **private-chat** messages. Every private user receives the public assistant and the public command set. Owner-only commands are accepted only from the configured owner in that owner's private chat. Group, supergroup and channel messages are outside this native conversation runtime.
