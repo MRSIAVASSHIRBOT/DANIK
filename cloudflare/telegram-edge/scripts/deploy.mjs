@@ -1,6 +1,6 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
-import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
+import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, assertNativeChannelPostTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +24,7 @@ const expectedBindings = [
   ["TELEGRAM_RUNTIME_MODE", "plain_text"],
   ["TELEGRAM_WEBHOOK_SECRET", "secret_text"],
   ["TELEGRAM_WEBHOOK_URL", "plain_text"],
+  ["FRASO_CHANNEL_ID", "plain_text"],
   ["WEBHOOK_SETUP_SECRET", "secret_text"],
 ];
 const keepBindingTypes = ["ai", "d1", "plain_text", "secret_text"];
@@ -81,8 +82,9 @@ function activeVersion(deployments) {
 }
 
 const settingsBefore = await api("GET", `${basePath}/settings`);
-const preBusinessBindings = expectedBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
-assertBindings(settingsBefore.bindings, "Pre-deploy check", [preBusinessBindings, expectedBindings]);
+const previousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
+const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
+assertBindings(settingsBefore.bindings, "Pre-deploy check", [preBusinessBindings, previousBindings, expectedBindings]);
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -245,6 +247,25 @@ for (const tableName of ["native_interaction_settings", "native_interaction_reco
   assertNativeInteractionTable(tableName, columns);
 }
 console.log("Native interaction migration 0012 applied and verified on NATIVE_DB.");
+ 
+const channelPostMigrationSql = readFileSync(resolve("native-migrations/0013_native_channel_post_drafts.sql"), "utf8");
+if (!channelPostMigrationSql.trim()) throw new Error("Native channel-post migration is empty.");
+const channelPostMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: channelPostMigrationSql },
+);
+if (!Array.isArray(channelPostMigrationResult) || channelPostMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("Native channel-post migration did not complete successfully; Worker deployment stopped safely.");
+}
+const channelPostColumns = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_channel_post_drafts)" },
+);
+assertNativeChannelPostTable(channelPostColumns);
+console.log("Native channel-post migration 0013 applied and verified on NATIVE_DB.");
+
 
 
 const schedulesBefore = await api("GET", `${basePath}/schedules`);
@@ -272,7 +293,10 @@ try {
     compatibility_flags: [],
     usage_model: "standard",
     keep_bindings: keepBindingTypes,
-    bindings: [{ name: "TELEGRAM_BUSINESS_UPDATES_ENABLED", type: "plain_text", text: "true" }],
+    bindings: [
+      { name: "TELEGRAM_BUSINESS_UPDATES_ENABLED", type: "plain_text", text: "true" },
+      { name: "FRASO_CHANNEL_ID", type: "plain_text", text: "@MR_SIAVASH_IR_CIA_BOT" },
+    ],
     annotations: {
       "workers/commit_sha": commitSha,
       "workers/repository_url": "https://github.com/MRSIAVASSHIRBOT/MR_SIAVASH_EL_AI",
