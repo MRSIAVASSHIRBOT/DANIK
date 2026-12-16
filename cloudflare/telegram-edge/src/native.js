@@ -69,6 +69,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "textstats", description: "تحلیل آماری متن" },
   { command: "jsoncheck", description: "اعتبارسنجی ساختار JSON" },
   { command: "poll", description: "ساخت نظرسنجی خصوصی" },
+  { command: "post", description: "پیش‌نویس و انتشار تأییدشده در کانال فراسو" },
   { command: "quiz", description: "ساخت آزمون کوتاه" },
   { command: "self", description: "مرکز یکپارچه Telegram Self" },
   { command: "biz", description: "مرکز کنترل اختیاری Telegram Business" },
@@ -4528,6 +4529,31 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
   if (!channelId) {
     await reply(env, message.chatId, "مقصد کانال فراسو هنوز در تنظیمات انتشار ثبت نشده است.", deps);
     return { status: "not_configured" };
+  }
+  try {
+    const [channel, bot] = await Promise.all([
+      callTelegramLookupApi(env, "getChat", { chat_id: channelId }, deps),
+      callTelegramLookupApi(env, "getMe", {}, deps),
+    ]);
+    if (channel?.type !== "channel" || !Number.isSafeInteger(bot?.id)) {
+      await reply(env, message.chatId, "مقصد تنظیم‌شده یک کانال معتبر تلگرام نیست؛ پیش‌نویس ساخته نشد.", deps);
+      return { status: "invalid_channel" };
+    }
+    const membership = await callTelegramLookupApi(env, "getChatMember", {
+      chat_id: channelId,
+      user_id: bot.id,
+    }, deps);
+    if (
+      !membership ||
+      !["creator", "administrator"].includes(membership.status) ||
+      (membership.status !== "creator" && membership.can_post_messages !== true)
+    ) {
+      await reply(env, message.chatId, "ربات در کانال فراسو دسترسی انتشار پست ندارد؛ ابتدا دسترسی ادمین و مجوز ارسال را بررسی کن.", deps);
+      return { status: "channel_permission_missing" };
+    }
+  } catch {
+    await reply(env, message.chatId, "بررسی کانال یا دسترسی ربات ناموفق بود؛ برای جلوگیری از خطا، پیش‌نویس ساخته نشد.", deps);
+    return { status: "channel_check_failed" };
   }
   if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function" || !env.QUEUE_ENCRYPTION_KEY) {
     await reply(env, message.chatId, "ذخیره‌سازی امن پیش‌نویس انتشار در دسترس نیست؛ پستی ارسال نشد.", deps);
