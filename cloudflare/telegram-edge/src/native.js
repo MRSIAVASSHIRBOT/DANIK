@@ -22,7 +22,28 @@ import {
   saveBusinessAutonomyPreferences,
 } from "./business_autonomy.js";
 const TELEGRAM_LOOKUP_METHODS = new Set(["getMe", "getChat", "getChatMember", "getChatMemberCount", "getChatAdministrators", "getStickerSet", "getWebhookInfo", "setWebhook", "setMySettings", "setMyCommands", "setChatMenuButton", "sendWidget", "answerWidgetQuery", "answerCallbackQuery", "sendRichMessage", "sendRichMessageDraft", "getBusinessConnection", "sendMessage", "setBusinessAccountName", "setBusinessAccountBio", "readBusinessMessage", "sendSticker"]);
-const PUBLIC_WEBSITE_URL = "https://mrsiavasshirbot.github.io/MR_SIAVASH_AI/";
+function configuredFrasoPublicWebsiteUrl(env) {
+  const configuredUrl = typeof env?.FRASO_PUBLIC_URL === "string"
+    ? env.FRASO_PUBLIC_URL.trim()
+    : "";
+  if (!configuredUrl || configuredUrl.length > 2048) return null;
+
+  try {
+    const url = new URL(configuredUrl);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      url.hash
+    ) {
+      return null;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 const MAIN_MINI_APP_URL = "https://mr-siavash-el-ir-bot.mrsiavashirbot.workers.dev/app";
 export const PUBLIC_BOT_COMMANDS = [
   { command: "start", description: "شروع گفت‌وگو با دستیار" },
@@ -33,7 +54,7 @@ export const PUBLIC_BOT_COMMANDS = [
   { command: "search", description: "جست‌وجو در آرشیو خودت" },
   { command: "stop", description: "توقف پاسخ در حال تولید" },
   { command: "status", description: "بررسی آماده‌بودن سرویس" },
-  { command: "website", description: "بازکردن وب‌سایت رسمی" },
+  { command: "website", description: "بازکردن وب‌سایت فراسو" },
   { command: "fun", description: "سرگرمی، افکت‌ها و فرمان‌های نمایشی" },
 ];
 export const OWNER_ONLY_BOT_COMMANDS = [
@@ -4748,12 +4769,22 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
   }, nowMs);
   if (interactionResult !== null) return interactionResult;
   if (command === "/website") {
+    const websiteUrl = configuredFrasoPublicWebsiteUrl(env);
+    if (!websiteUrl) {
+      await reply(
+        env,
+        message.chatId,
+        "پیوند عمومی فراسو هنوز در تنظیمات این نسخه از ربات ثبت نشده است. تا زمان تأیید نشانی رسمی، این فرمان پیوند آزمایشی یا قدیمی نمایش نمی‌دهد.",
+        deps,
+      );
+      return { status: "website_link_unavailable" };
+    }
     await reply(
       env,
       message.chatId,
-      "وب‌سایت رسمی MR_SIAVASH_AI؛ مسیر یادگیری، پروژه‌ها و ابزارهای عمومی. این پیوند حساب تلگرام را به حساب سایت متصل نمی‌کند.",
+      "وب‌سایت فراسو؛ مسیر یادگیری، پروژه‌ها و ابزارهای عمومی. این پیوند حساب تلگرام را به حساب سایت متصل نمی‌کند.",
       deps,
-      { inline_keyboard: [[{ text: "بازکردن وب‌سایت رسمی", url: PUBLIC_WEBSITE_URL }]] },
+      { inline_keyboard: [[{ text: "بازکردن وب‌سایت فراسو", url: websiteUrl }]] },
     );
     return { status: "website_link_shown" };
   }
