@@ -2235,10 +2235,12 @@ test("bot invite link rejects an absent or malformed Bot API username", async ()
 });
 
 
-test("public /website command returns the official site link without creating a shared account", async () => {
+test("public /website command opens the configured Fraso site without creating a shared account", async () => {
   const sent = [];
   const chatId = 987654321;
-  const result = await handleNativeTelegramUpdate(environment(), {
+  const env = environment();
+  env.FRASO_PUBLIC_URL = "https://fraso.example/";
+  const result = await handleNativeTelegramUpdate(env, {
     update_id: 611,
     message: { text: "/website", from: { id: chatId }, chat: { id: chatId, type: "private" } },
   }, {
@@ -2250,13 +2252,37 @@ test("public /website command returns the official site link without creating a 
   assert.equal(result.status, "website_link_shown");
   assert.equal(sent.length, 1);
   assert.equal(sent[0].chatId, chatId);
-  assert.match(sent[0].text, /وب‌سایت رسمی MR_SIAVASH_AI/);
+  assert.match(sent[0].text, /وب‌سایت فراسو/);
+  assert.match(sent[0].text, /حساب تلگرام را به حساب سایت متصل نمی‌کند/);
   assert.deepEqual(sent[0].replyMarkup, {
     inline_keyboard: [[{
-      text: "بازکردن وب‌سایت رسمی",
-      url: "https://mrsiavasshirbot.github.io/MR_SIAVASH_AI/",
+      text: "بازکردن وب‌سایت فراسو",
+      url: "https://fraso.example/",
     }]],
   });
+});
+
+test("public /website command fails closed when the Fraso HTTPS URL is missing or invalid", async () => {
+  const chatId = 987654321;
+  for (const configuredUrl of [undefined, "http://fraso.example/", "javascript:alert(1)", "https://user:pass@fraso.example/"]) {
+    const sent = [];
+    const env = environment();
+    if (configuredUrl !== undefined) env.FRASO_PUBLIC_URL = configuredUrl;
+    const result = await handleNativeTelegramUpdate(env, {
+      update_id: 612,
+      message: { text: "/website", from: { id: chatId }, chat: { id: chatId, type: "private" } },
+    }, {
+      sendMessage: async (_env, receivedChatId, text, replyMarkup) => {
+        sent.push({ chatId: receivedChatId, text, replyMarkup });
+      },
+    });
+
+    assert.equal(result.status, "website_link_unavailable");
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].chatId, chatId);
+    assert.match(sent[0].text, /پیوند عمومی فراسو هنوز/);
+    assert.equal(sent[0].replyMarkup, undefined);
+  }
 });
 
 
