@@ -15,7 +15,7 @@ Cloudflare API read-back on 2026-12-10 confirms:
 - Runtime mode: `native`; the Worker has separate `DB` and `NATIVE_DB` D1 bindings.
 - All 13 expected binding names/types are present. Secret values are not recorded here and were not read during this audit.
 
-The active version includes the public `/website` command and the owner-only private-chat Mini App menu button. PR #286 configures Telegram's `setChatMenuButton` for the owner chat only when the owner invokes `/start` or `/menu`; public chats do not receive that button. Actual owner-chat visibility and interaction still require an owner Telegram acceptance test.
+The `/website` handler is being updated to read the non-secret `FRASO_PUBLIC_URL` Worker variable, validate it as HTTPS, and fail closed when it is missing or invalid. For this release, the owner approved the stable public interim Fraso address `https://mr-siavash-www-ai.mrsiavashirbot.workers.dev/`. This is a Workers public hostname, not a custom canonical domain or a version-specific Preview URL. Replace it only after a dedicated Fraso domain is configured and verified. The source update is pending production release. PR #286 configures Telegram's `setChatMenuButton` for the owner chat only when the owner invokes `/start` or `/menu`; public chats do not receive that button. Actual owner-chat visibility and interaction still require an owner Telegram acceptance test.
 
 ### Live D1 schema evidence
 
