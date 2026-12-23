@@ -266,7 +266,9 @@ if(!tg||!initData){connection.textContent="نشست تلگرام لازم است
 tg.ready();if(typeof tg.expand==="function")tg.expand();
 refresh().catch(function(){connection.textContent="خطا در اتصال";connection.style.color="var(--danger)";showToast("احراز هویت یا دریافت اطلاعات انجام نشد. برنامه را از تلگرام دوباره باز کن.")});
 })();
-</script>`;
+</script>
+</body>
+</html>`;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
