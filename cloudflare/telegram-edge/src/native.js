@@ -121,8 +121,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
 ];
 const OWNER_MENU_SHORTCUT_COMMANDS = new Set([
   "task", "tasks", "done", "memory", "memories", "forget",
-  "remind", "reminders", "cancelremind", "model", "persona",
-  "calc", "research", "poll", "post", "biz", "bizpause",
+  "remind", "reminders", "cancelremind", "post", "biz", "bizpause",
 ]);
 // Keep Telegram's everyday menu focused. The full owner catalogue remains available in the authenticated Mini App directory.
 const OWNER_BOT_COMMANDS = [
