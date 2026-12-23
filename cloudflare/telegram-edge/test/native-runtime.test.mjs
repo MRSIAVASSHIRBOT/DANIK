@@ -1376,7 +1376,7 @@ test("dashboard registers public Telegram commands and owner-only commands at na
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website", "fun",
     "task", "tasks", "done", "memory", "memories", "forget",
     "remind", "reminders", "cancelremind", "model", "persona",
-    "calc", "research", "poll", "post", "biz", "bizpause",
+    "research", "calc", "poll", "post", "biz", "bizpause",
   ]);
   for (const command of ["pairinfo", "pair", "hub", "tools", "agents", "agent", "note", "notes", "devices", "deviceopen", "devicestatus", "intent", "translate", "summarize", "tools_local", "textstats", "jsoncheck", "quiz", "self", "bizassist", "bizquick", "bizstatus", "bizreadmode", "bizafk", "bizbio", "bizname", "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget", "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker", "queue", "winstatus", "wintasks", "winprocesses", "interact", "number", "sticker", "gpinfo", "uchk", "namechk", "botsettings", "botinvite"]) {
     assert.equal(ownerCommandNames.includes(command), false, "secondary command should remain available in the full directory, not the everyday Telegram menu: /" + command);
