@@ -58,14 +58,14 @@ export const PUBLIC_BOT_COMMANDS = [
   { command: "fun", description: "سرگرمی، افکت‌ها و فرمان‌های نمایشی" },
 ];
 export const OWNER_ONLY_BOT_COMMANDS = [
-  { command: "pairinfo", description: "شناسه جفت‌سازی امن EL_AI با HUB" },
-  { command: "pair", description: "اتصال امن EL_AI به HUB محلی" },
-  { command: "hub", description: "وضعیت اتصال و مجوزهای HUB" },
-  { command: "tools", description: "کاتالوگ ابزارهای مجاز HUB" },
-  { command: "agents", description: "فهرست متخصصان محدود HUB" },
+  { command: "pairinfo", description: "شناسه نصب DANIK و وضعیت اتصال امن به سرویس محلی SIA" },
+  { command: "pair", description: "اتصال امن DANIK به سرویس محلی SIA" },
+  { command: "hub", description: "وضعیت اتصال و مجوزهای سرویس محلی SIA" },
+  { command: "tools", description: "فهرست ابزارهای مجاز سرویس محلی SIA" },
+  { command: "agents", description: "فهرست عامل‌های مجاز سرویس محلی SIA" },
   { command: "agent", description: "اجرای Agent محلی با محدودیت و مجوز جداگانه" },
-  { command: "note", description: "ذخیره یادداشت در حافظه خصوصی HUB" },
-  { command: "notes", description: "فهرست یادداشت‌های خصوصی HUB" },
+  { command: "note", description: "ذخیره یادداشت در فضای خصوصی سرویس محلی SIA" },
+  { command: "notes", description: "فهرست یادداشت‌های خصوصی سرویس محلی SIA" },
   { command: "task", description: "ثبت وظیفه شخصی تلگرام" },
   { command: "tasks", description: "دیدن وظایف باز" },
   { command: "done", description: "تکمیل یک وظیفه با شناسه" },
@@ -76,7 +76,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "reminders", description: "دیدن یادآوری‌های فعال" },
   { command: "cancelremind", description: "لغو یک یادآوری با شناسه" },
   { command: "model", description: "انتخاب مدل مجاز دستیار" },
-  { command: "devices", description: "دستگاه‌های جفت‌شده با HUB" },
+  { command: "devices", description: "دستگاه‌های جفت‌شده با سرویس محلی SIA" },
   { command: "deviceopen", description: "ثبت درخواست اجرای برنامه روی دستگاه" },
   { command: "devicestatus", description: "وضعیت درخواست دستگاه" },
   { command: "session", description: "مدیریت نشست‌های گفت‌وگو" },
@@ -114,12 +114,20 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "biztranslate", description: "ترجمه پیام انتخاب‌شده برای مالک" },
   { command: "bizsticker", description: "بازفرستادن استیکر پیام انتخاب‌شده" },
   { command: "queue", description: "وضعیت صف اتصال محلی" },
-  { command: "winstatus", description: "وضعیت فقط‌خواندنی EL_AGENT روی Windows" },
+  { command: "winstatus", description: "وضعیت فقط‌خواندنی سرویس محلی SIA در Windows" },
   { command: "wintasks", description: "فهرست فقط‌خواندنی وظایف زمان‌بندی‌شده Windows" },
   { command: "winprocesses", description: "فهرست فقط‌خواندنی پردازش‌های حساب فعلی Windows" },
   { command: "interact", description: "مرکز یکپارچه همه قابلیت‌های تعاملی" },
 ];
-const OWNER_BOT_COMMANDS = [...PUBLIC_BOT_COMMANDS, ...OWNER_ONLY_BOT_COMMANDS];
+const OWNER_MENU_SHORTCUT_COMMANDS = new Set([
+  "task", "tasks", "done", "memory", "memories", "forget",
+  "remind", "reminders", "cancelremind", "post", "biz", "bizpause",
+]);
+// Keep Telegram's everyday menu focused. The full owner catalogue remains available in the authenticated Mini App directory.
+const OWNER_BOT_COMMANDS = [
+  ...PUBLIC_BOT_COMMANDS,
+  ...OWNER_ONLY_BOT_COMMANDS.filter(({ command }) => OWNER_MENU_SHORTCUT_COMMANDS.has(command)),
+];
 const DASHBOARD_INLINE_MARKUP = (isOwner) => ({
   inline_keyboard: [
     [
@@ -666,7 +674,7 @@ async function ensureWidgetWebhookUpdates(env, deps) {
   try {
     await callTelegramLookupApi(env, "setMySettings", {
       supports_inline_queries: true,
-      inline_query_placeholder: "جست‌وجو در ابزارهای EL_AI",
+      inline_query_placeholder: "جست‌وجو در قابلیت‌های DANIK",
     }, deps);
   } catch {
     // Older Bot API configurations may still require an explicit BotFather inline-mode setting.
@@ -1996,7 +2004,7 @@ async function handlePublicHistoryCommand(env, message, deps, nowMs) {
       "INSERT INTO native_public_history_preferences (user_scope, enabled, updated_at) VALUES (?, 1, ?) ON CONFLICT(user_scope) DO UPDATE SET enabled = 1, updated_at = excluded.updated_at",
     ).bind(scope, Math.floor(nowMs / 1000)).run();
     await reply(env, message.chatId,
-      "✅ تاریخچه خصوصی این گفت‌وگو فعال شد. از این لحظه پیام‌ها و پاسخ‌های EL_AI به‌صورت رمزگذاری‌شده و فقط در فضای همین حساب ذخیره می‌شوند. مدت نگهداری: حداکثر ۳۰ روز. با /history off ذخیره‌سازی را خاموش و آرشیو را پاک کن.",
+      "✅ تاریخچه خصوصی این گفت‌وگو فعال شد. از این لحظه پیام‌ها و پاسخ‌های DANIK به‌صورت رمزگذاری‌شده و فقط در فضای همین حساب ذخیره می‌شوند. مدت نگهداری: حداکثر ۳۰ روز. با /history off ذخیره‌سازی را خاموش و آرشیو را پاک کن.",
       deps);
     return { status: "public_history_enabled" };
   }
@@ -2072,7 +2080,7 @@ async function handleNativeWidgetQuery(env, update, deps = {}) {
           lines: [
             "مجموع رکوردها: " + Number(stats?.total_messages || 0),
             "پیام‌های شما: " + Number(stats?.user_messages || 0),
-            "پاسخ‌های EL_AI: " + Number(stats?.assistant_messages || 0),
+            "پاسخ‌های DANIK: " + Number(stats?.assistant_messages || 0),
             "اولین رکورد: " + (stats?.first_message_at ? formatUtcTimestamp(Number(stats.first_message_at)) : "ثبت نشده"),
             "آخرین رکورد: " + (stats?.last_message_at ? formatUtcTimestamp(Number(stats.last_message_at)) : "ثبت نشده"),
           ],
@@ -2132,7 +2140,7 @@ async function handleNativeWidgetQuery(env, update, deps = {}) {
             "/task عنوان — ثبت وظیفه · /tasks — مشاهده · /done ID — تکمیل",
             "/memory متن — ذخیره یادداشت · /memories — مشاهده · /forget ID — حذف",
             "/remind ISO-8601 | متن — ساخت یادآوری · /reminders — مشاهده · /cancelremind ID — لغو",
-            "این داده‌ها در فضای خصوصی EL_AI ذخیره می‌شوند و با حافظه و وظایف مشترک HUB همگام نیستند.",
+            "این داده‌ها در فضای خصوصی DANIK ذخیره می‌شوند و با حافظه و وظایف سرویس محلی SIA همگام نیستند.",
           ],
         };
       }
@@ -2216,12 +2224,12 @@ function escapeTelegramHtml(value) {
 function buildPublicDashboard(message) {
   const name = escapeTelegramHtml(message.profile?.firstName || "دوست");
   return [
-    "<b>✨ دستیار مستقل MR_SIAVASH_EL_AI | مرکز ابزارها</b>",
+    "<b>✨ DANIK | مرکز ابزارها</b>",
     "سلام " + name + "، به پنل هوشمند خوش آمدی.",
     "",
     "<b>👤 اطلاعات و آمار شخصی</b>",
     "/me  · کارت پروفایل خودت",
-    "/stats  · آمار گفت‌وگو با EL_AI",
+    "/stats  · آمار گفت‌وگو با DANIK",
     "/search  · جست‌وجو در آرشیو خصوصی خودت",
     "",
     "<b>🔎 ابزارهای تلگرام</b>",
@@ -4519,7 +4527,7 @@ async function handleNativeSelfCenterCommand(env, message, deps = {}) {
     "",
     "۲) حساب شخصی تلگرام (Owner Account)",
     "وضعیت: هنوز پیاده‌سازی و جفت‌سازی نشده؛ در این نسخه هیچ نشست MTProto ذخیره یا اجرا نمی‌شود.",
-    "مسیر طراحی‌شده: اجرای محلی روی دستگاه مالک از طریق EL_AGENT؛ نه در Cloudflare و نه در D1.",
+    "مسیر طراحی‌شده: اجرای محلی روی دستگاه مالک از طریق سرویس SIA؛ نه در فضای ابری و نه در پایگاه‌داده ابری.",
     "",
     "۳) فرمان‌های کنترل",
     "/biz — پنل Business",
@@ -4884,7 +4892,7 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
   if (command === "/cancelremind") return cancelReminder(env, message, deps, nowMs);
 
   if (command) {
-    await reply(env, message.chatId, "این فرمان هنوز در نسخه ابری پیاده‌سازی نشده است. برای قابلیت‌های متصل به HUB یا EL_AGENT باید تا مرحله اتصال صبر کنیم.", deps);
+    await reply(env, message.chatId, "این فرمان هنوز در نسخه ابری پیاده‌سازی نشده است. برای قابلیت‌های متصل به سرویس محلی SIA باید اتصال محلی آماده و مجاز باشد.", deps);
     return { status: "unsupported_command" };
   }
 

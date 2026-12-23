@@ -12,147 +12,208 @@ const MINI_APP_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f3f8f7">
+<meta name="theme-color" content="#f2f7f6">
 <meta name="color-scheme" content="light dark">
 <title>DANIK | فضای شخصی</title>
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f3f8f7;color:#173236;--bg:#f3f8f7;--surface:#fff;--surface-soft:#edf5f4;--text:#173236;--muted:#637d80;--line:rgba(20,75,77,.13);--accent:#20b8aa;--accent-strong:#087f77;--danger:#b84c58;--ok:#178575;--shadow:0 14px 36px rgba(20,65,66,.08)}
-:root[data-theme="dark"]{color-scheme:dark;background:#0d191d;color:#e8f4f2;--bg:#0d191d;--surface:#15262b;--surface-soft:#1a3035;--text:#e8f4f2;--muted:#9bb2b2;--line:rgba(180,220,216,.14);--accent:#4bd4c4;--accent-strong:#8ce9dc;--danger:#ff9da7;--ok:#7be0c9;--shadow:0 16px 38px rgba(0,0,0,.24)}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f2f7f6;color:#122d2d;--bg:#f2f7f6;--surface:#fff;--surface-soft:#f7faf9;--surface-raised:#fff;--text:#122d2d;--muted:#6d8582;--line:#dfeae7;--accent:#16a995;--accent-strong:#08796f;--accent-soft:#e2f5ef;--danger:#bf5962;--ok:#178575;--shadow:0 18px 48px rgba(19,63,59,.065);--shadow-soft:0 7px 22px rgba(19,63,59,.045)}
+:root[data-theme="dark"]{color-scheme:dark;background:#0b1718;color:#e9f4f0;--bg:#0b1718;--surface:#112223;--surface-soft:#142a2a;--surface-raised:#193030;--text:#e9f4f0;--muted:#9bb2ad;--line:rgba(185,218,208,.13);--accent:#54d5bd;--accent-strong:#9cebd9;--accent-soft:rgba(84,213,189,.12);--danger:#ff9da7;--ok:#7be0c9;--shadow:0 20px 55px rgba(0,0,0,.24);--shadow-soft:0 8px 26px rgba(0,0,0,.15)}
 *{box-sizing:border-box}
-html{min-height:100%;background:var(--bg)}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 92% -12%,rgba(32,184,170,.13),transparent 43%),var(--bg);color:var(--text);padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 92% -12%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 38%),radial-gradient(ellipse at 0% 50%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 34%),var(--bg);color:var(--text);padding:0 18px calc(30px + env(safe-area-inset-bottom))}
 button,input,textarea{font:inherit}
 button{cursor:pointer;touch-action:manipulation}
 button:disabled{cursor:wait;opacity:.62}
-.shell{max-width:760px;margin:0 auto;padding:16px 0 30px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px 18px}
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
-.mark{width:44px;height:44px;flex:none;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#8de9dc,#25b9ab 68%,#087e77);border:1px solid rgba(255,255,255,.55);color:#082e2d;font-weight:900;font-size:21px;box-shadow:0 8px 24px rgba(32,184,170,.2)}
-.brand strong{display:block;font-size:16px;letter-spacing:.3px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
-.status{font-size:10px;color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent);background:color-mix(in srgb,var(--ok) 10%,var(--surface));padding:7px 10px;border-radius:999px;white-space:nowrap}
-.hero{position:relative;overflow:hidden;padding:22px;border:1px solid var(--line);border-radius:25px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 15%,var(--surface)),var(--surface) 72%);box-shadow:var(--shadow)}
-:root[data-theme="dark"] .hero{background:linear-gradient(125deg,rgba(42,142,132,.23),var(--surface) 76%)}
-.hero:after{content:"";position:absolute;width:170px;height:170px;border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);border-radius:50%;inset-inline-end:-78px;top:-95px;box-shadow:0 0 0 20px color-mix(in srgb,var(--accent) 5%,transparent),0 0 0 42px color-mix(in srgb,var(--accent) 3%,transparent);pointer-events:none}
-.eyebrow{font-size:10px;color:var(--accent-strong);font-weight:750;letter-spacing:1.2px}
-h1{font-size:25px;line-height:1.5;margin:9px 0 7px;letter-spacing:-.4px}
-.hero p{color:var(--muted);line-height:1.95;margin:0;font-size:13px;max-width:560px}
-.notice{font-size:11px;color:var(--muted);line-height:1.9;margin:13px 2px 0}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
-.stat{position:relative;overflow:hidden;border:1px solid var(--line);background:var(--surface);border-radius:17px;padding:13px;box-shadow:0 7px 20px rgba(20,65,66,.035)}
-.stat:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--accent);opacity:.75}
-.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;color:var(--text)}.stat span{font-size:10px;color:var(--muted);display:block;margin-top:5px}
-nav{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;margin:17px 0 12px;padding:2px 1px 7px;scrollbar-width:thin}
-nav button{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:13px;padding:11px 14px;font-size:12px;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
-nav button[aria-current="page"]{background:var(--accent);color:#072f2d;border-color:var(--accent);font-weight:750;box-shadow:0 5px 16px rgba(32,184,170,.18)}
-.panel{display:none;border:1px solid var(--line);background:var(--surface);border-radius:21px;padding:17px;box-shadow:var(--shadow)}
-.panel.active{display:block;animation:panel-in .18s ease-out}
-@keyframes panel-in{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-h2{font-size:17px;margin:0;letter-spacing:-.2px}.panel-head p{font-size:11px;color:var(--muted);margin:5px 0 0;line-height:1.7}
-form{display:grid;gap:9px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft);margin-bottom:14px}
-label{font-size:11px;color:var(--muted);font-weight:650}
-input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:12px;padding:12px;outline:none;min-height:45px}
-input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 17%,transparent)}
-textarea{min-height:92px;resize:vertical;line-height:1.8}
-.primary{border:1px solid var(--accent);background:linear-gradient(125deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#087e77));color:#062f2d;font-weight:800;border-radius:12px;padding:12px 15px;min-height:44px}
-.secondary{border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:11px;padding:9px 12px;font-size:11px;min-height:36px}
-.danger{border-color:color-mix(in srgb,var(--danger) 38%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--surface))}
-.items{display:grid;gap:9px}
-.command-toolbar{display:grid;gap:9px;margin-bottom:12px}.command-list{display:grid;gap:9px}.command-card{border:1px solid var(--line);background:var(--surface-soft);border-radius:15px;padding:13px}.command-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.command-name{direction:ltr;unicode-bidi:isolate;color:var(--accent-strong);font-size:13px;font-weight:800}.command-scope{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px;white-space:nowrap}.command-description{font-size:12px;line-height:1.8;color:var(--muted);margin-top:8px}.command-actions{display:flex;justify-content:flex-start;margin-top:9px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app-shell{width:100%;max-width:1120px;margin:0 auto;padding:18px 0 34px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:4px 2px 20px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:47px;height:47px;flex:none;position:relative;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#b7f4e3 0%,#4ccdb5 58%,#087e73 100%);box-shadow:0 10px 24px rgba(22,169,149,.2),inset 0 1px rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.62);color:#082f2b}
+.brand-mark span{font-size:23px;font-weight:950;letter-spacing:-2px;transform:translateY(-1px)}
+.brand-copy strong{display:block;font-size:17px;font-weight:900;letter-spacing:.5px}
+.brand-copy small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.topbar-meta{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.status{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:7px 11px;border:1px solid color-mix(in srgb,var(--ok) 26%,var(--line));border-radius:999px;color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,var(--surface));font-size:10px;font-weight:750;white-space:nowrap}
+.status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 13%,transparent)}
+.topbar-action{display:inline-flex;align-items:center;gap:7px;min-height:36px;border:1px solid var(--line);border-radius:11px;padding:8px 11px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:650}
+.topbar-action:hover{border-color:var(--accent);color:var(--accent-strong)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:center;gap:18px;position:relative;overflow:hidden;padding:28px 30px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:27px;background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 13%,var(--surface)),var(--surface) 72%);box-shadow:var(--shadow)}
+:root[data-theme="dark"] .hero{background:linear-gradient(112deg,rgba(44,135,119,.21),var(--surface) 76%)}
+.hero:after{content:"";position:absolute;width:220px;height:220px;border:1px solid color-mix(in srgb,var(--accent) 17%,transparent);border-radius:50%;inset-inline-end:-105px;top:-150px;box-shadow:0 0 0 25px color-mix(in srgb,var(--accent) 4%,transparent),0 0 0 52px color-mix(in srgb,var(--accent) 3%,transparent);pointer-events:none}
+.hero-content{position:relative;z-index:1}
+.eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent-strong);font-size:10px;font-weight:850;letter-spacing:1.1px}
+.eyebrow-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 12%,transparent)}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.5;margin:12px 0 8px;letter-spacing:-.7px;font-weight:900}
+h1 span{color:var(--accent-strong)}
+.hero p{max-width:630px;color:var(--muted);font-size:13px;line-height:2;margin:0}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
+.hero-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;border-radius:12px;padding:10px 15px;font-size:11px;font-weight:800;transition:transform .16s,border-color .16s,background .16s}
+.hero-button:active{transform:translateY(1px)}
+.hero-button.primary{border:1px solid var(--accent);background:var(--accent);color:#062d29;box-shadow:0 7px 18px color-mix(in srgb,var(--accent) 23%,transparent)}
+.hero-button.secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.hero-art{position:relative;min-height:170px;display:grid;place-items:center}
+.art-orbit{position:absolute;width:155px;height:155px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:50%;box-shadow:0 0 0 17px color-mix(in srgb,var(--accent) 4%,transparent),0 0 0 37px color-mix(in srgb,var(--accent) 3%,transparent)}
+.art-core{position:relative;z-index:1;width:90px;height:90px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.5);border-radius:28px;background:linear-gradient(145deg,#c7f5e8,#57d4bd 58%,#0a8175);color:#07352f;font-size:38px;font-weight:950;box-shadow:0 18px 40px rgba(17,151,132,.23),inset 0 1px rgba(255,255,255,.8);transform:rotate(-7deg)}
+.art-chip{position:absolute;z-index:2;display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-soft);font-size:10px;font-weight:750;color:var(--text);white-space:nowrap}
+.art-chip.one{top:12px;inset-inline-start:5px}.art-chip.two{bottom:13px;inset-inline-end:0}
+.art-chip i{display:block;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0 19px}
+.stat{display:flex;align-items:center;gap:12px;min-width:0;padding:15px 16px;border:1px solid var(--line);border-radius:17px;background:var(--surface);box-shadow:var(--shadow-soft)}
+.stat-icon{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:13px;background:var(--accent-soft);color:var(--accent-strong);font-size:17px;font-weight:900}
+.stat b{display:block;font-size:23px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--text)}
+.stat span{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+.workspace-grid{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start;gap:15px}
+.sidebar{position:sticky;top:14px;padding:15px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow-soft)}
+.sidebar-heading{padding:2px 7px 11px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.6px}
+nav{display:grid;gap:5px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:1px solid transparent;border-radius:12px;padding:9px 10px;background:transparent;color:var(--muted);text-align:right;font-size:11px;font-weight:700;transition:background .16s,border-color .16s,color .16s}
+.nav-icon{width:27px;height:27px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);color:var(--muted);font-size:13px}
+nav button:hover{background:var(--surface-soft);color:var(--text)}
+nav button[aria-selected="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-strong)}
+nav button[aria-selected="true"] .nav-icon{border-color:color-mix(in srgb,var(--accent) 24%,transparent);background:var(--surface);color:var(--accent-strong)}
+.sidebar-footer{display:flex;align-items:flex-start;gap:9px;margin-top:16px;padding:12px 9px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;line-height:1.9}
+.sidebar-footer .shield{flex:none;color:var(--accent-strong);font-size:16px}
+.content-area{min-width:0}
+.panel{display:none;min-width:0;border:1px solid var(--line);border-radius:21px;padding:20px;background:var(--surface);box-shadow:var(--shadow)}
+.panel.active{display:block;animation:panel-in .2s ease-out}
+@keyframes panel-in{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:17px}
+.panel-kicker{display:block;margin-bottom:5px;color:var(--accent-strong);font-size:9px;font-weight:850;letter-spacing:1px}
+h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
+.panel-head p{font-size:11px;color:var(--muted);margin:5px 0 0;line-height:1.85}
+.panel-badge{flex:none;border:1px solid var(--line);border-radius:999px;padding:6px 9px;color:var(--muted);font-size:9px;font-weight:700}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(220px,.7fr);gap:13px;align-items:start}
+.overview-main,.overview-side{min-width:0}
+.section-caption{margin:0 2px 10px;color:var(--muted);font-size:10px;font-weight:750}
+.surface-card{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface-soft)}
+.connection-card{margin-bottom:11px}
+.connection-card h3,.trust-card h3{margin:0 0 9px;font-size:12px}
+#bridge-health{border:0;background:transparent;padding:0;box-shadow:none}
+#bridge-health .item-main{font-weight:750}
+.trust-card{background:linear-gradient(135deg,var(--accent-soft),var(--surface-soft));border-color:color-mix(in srgb,var(--accent) 20%,var(--line))}
+.trust-card p{color:var(--muted);font-size:10px;line-height:1.9;margin:0}
+.notice{font-size:10px;color:var(--muted);line-height:1.9;margin:12px 2px 0}
+.items{display:grid;gap:9px;min-width:0}
 .item{border:1px solid var(--line);background:var(--surface-soft);border-radius:15px;padding:13px;min-width:0}
-.item-main{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font-size:13px}
-.item-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px;margin-top:9px;flex-wrap:wrap}
+.item-main{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:12px}
+.item-meta{display:flex;align-items:center;justify-content:space-between;gap:9px;color:var(--muted);font-size:9px;margin-top:8px;flex-wrap:wrap}
 .item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
-.empty{padding:19px;text-align:center;border:1px dashed color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--muted);border-radius:15px;font-size:12px;line-height:1.9;background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:auto;background:var(--surface);border:1px solid var(--accent);color:var(--text);border-radius:13px;padding:12px 14px;box-shadow:0 10px 35px rgba(0,0,0,.2);font-size:12px;display:none;z-index:5}
-footer{text-align:center;color:var(--muted);font-size:10px;line-height:1.9;padding:18px 8px}
+.empty{padding:22px 16px;text-align:center;border:1px dashed color-mix(in srgb,var(--accent) 32%,var(--line));color:var(--muted);border-radius:15px;font-size:11px;line-height:2;background:color-mix(in srgb,var(--accent) 3%,var(--surface))}
+.entry-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px;margin-bottom:15px;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft)}
+.entry-form label{grid-column:1/-1;font-size:10px;color:var(--muted);font-weight:750}
+.entry-form input,.entry-form textarea{grid-column:1/-1}
+.entry-form input,.entry-form textarea{width:100%;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:11px;padding:12px;outline:none;min-height:45px}
+.entry-form input:focus,.entry-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.entry-form textarea{min-height:100px;resize:vertical;line-height:1.85}
+.primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;border-radius:11px;padding:10px 14px;font-size:10px;font-weight:800}
+.primary{border:1px solid var(--accent);background:var(--accent);color:#062d29}
+.secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.secondary:hover{border-color:var(--accent);color:var(--accent-strong)}
+.danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
+.reminder-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.reminder-form button{align-self:flex-start}
+.command-toolbar{display:grid;gap:10px;margin-bottom:13px}
+.command-toolbar input{width:100%;border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:12px;padding:12px;min-height:44px}
+.command-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.command-card{min-width:0;border:1px solid var(--line);background:var(--surface-soft);border-radius:15px;padding:13px;transition:border-color .15s,transform .15s}
+.command-card:hover{border-color:color-mix(in srgb,var(--accent) 44%,var(--line));transform:translateY(-1px)}
+.command-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.command-name{direction:ltr;unicode-bidi:isolate;color:var(--accent-strong);font-size:12px;font-weight:900}
+.command-scope{font-size:9px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 7px;white-space:nowrap}
+.command-description{font-size:10px;line-height:1.85;color:var(--muted);margin-top:8px;min-height:36px}
+.command-actions{display:flex;justify-content:flex-start;margin-top:8px}
+.command-toolbar .item-meta{margin:0}
+.filter-note{color:var(--muted);font-size:10px;line-height:1.8}
+#fraso-form{display:grid;gap:10px}
+#fraso-form label{font-size:10px;color:var(--muted);font-weight:750}
+#fraso-text{width:100%;min-height:180px;border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:13px;padding:13px;resize:vertical;line-height:1.9;outline:none}
+#fraso-text:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+#fraso-status{margin-top:13px}
+.toast{position:fixed;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:640px;margin:auto;background:var(--surface-raised);border:1px solid var(--accent);color:var(--text);border-radius:13px;padding:12px 14px;box-shadow:0 12px 38px rgba(0,0,0,.2);font-size:11px;display:none;z-index:20}
+footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;padding:18px 8px 5px}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(min-width:620px){body{padding-left:22px;padding-right:22px}.shell{padding-top:22px}.hero{padding:28px}.panel{padding:22px}h1{font-size:29px}nav{flex-wrap:wrap;overflow:visible}.stat{padding:15px}}
+@media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
+@media(max-width:620px){.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
+@media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<main class="shell">
-<header>
-  <div class="brand"><div class="mark" aria-hidden="true">D</div><div><strong>DANIK</strong><small>فضای کار و زندگی دیجیتال</small></div></div>
-  <span class="status" id="connection">در حال اتصال</span>
+<main class="app-shell">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true"><span>D</span></div><div class="brand-copy"><strong>DANIK</strong><small>فضای شخصی و مدیریت روزمره</small></div></div>
+  <div class="topbar-meta"><span class="status" id="connection" role="status">در حال اتصال</span><button class="topbar-action" id="refresh-workspace" type="button"><span aria-hidden="true">↻</span><span>تازه‌سازی</span></button><button class="topbar-action" id="close-mini-app" type="button"><span aria-hidden="true">↙</span><span>بازگشت به گفت‌وگو</span></button></div>
 </header>
 <section class="hero">
-  <div class="eyebrow">DANIK · PERSONAL SPACE</div>
-  <h1>کارهای مهمت، یک‌جا</h1>
-  <p>کارها، یادداشت‌ها و یادآورها را از یک فضای ساده مدیریت کن؛ برای گفت‌وگو با دستیار، همین چت تلگرام در دسترس است.</p>
-</section>
-<div class="stats" aria-label="خلاصه فضای شخصی">
-  <div class="stat"><b id="task-count">—</b><span>کار باز</span></div>
-  <div class="stat"><b id="memory-count">—</b><span>یادداشت</span></div>
-  <div class="stat"><b id="reminder-count">—</b><span>یادآور فعال</span></div>
-</div>
-<nav aria-label="بخش‌های برنامه">
-  <button type="button" data-tab="overview" aria-current="page">نمای کلی</button>
-  <button type="button" data-tab="tasks">کارها</button>
-  <button type="button" data-tab="memories">یادداشت‌ها</button>
-  <button type="button" data-tab="reminders">یادآورها</button>
-  <button type="button" data-tab="commands">فرمان‌ها</button>
-  <button type="button" data-tab="fraso">فراسو</button>
-</nav>
-<section class="panel active" id="panel-overview">
-  <div class="panel-head"><div><h2>خلاصه فضای شخصی</h2><p>اطلاعات فقط برای حساب مالک ربات نمایش داده می‌شود.</p></div></div>
-  <div class="item" id="bridge-health"><div class="item-main">وضعیت اتصال ابزارهای محلی در حال بررسی است…</div><div class="item-meta"><span>آخرین وضعیت ارتباط در همین‌جا نمایش داده می‌شود.</span></div></div>
-  <div class="items" id="recent-items"><div class="empty">برای دریافت اطلاعات، برنامه را از دکمهٔ Open App در تلگرام باز کن.</div></div>
-  <p class="notice">این فضا فقط برای حساب مالک در دسترس است. متن کارها، یادداشت‌ها و یادآورها پیش از ذخیره‌سازی رمزگذاری می‌شوند.</p>
-</section>
-<section class="panel" id="panel-tasks">
-  <div class="panel-head"><div><h2>کارهای شخصی</h2><p>کار جدید ثبت کن و پس از انجام، آن را تکمیل کن.</p></div></div>
-  <form id="task-form">
-    <label for="task-title">عنوان کار</label>
-    <input id="task-title" name="title" maxlength="200" required placeholder="مثلاً مرور مبانی پایتون">
-    <button class="primary" type="submit">ثبت کار</button>
-  </form>
-  <div class="items" id="task-list"><div class="empty">هنوز کاری ثبت نشده است.</div></div>
-</section>
-<section class="panel" id="panel-memories">
-  <div class="panel-head"><div><h2>یادداشت‌های شخصی</h2><p>متن یادداشت پیش از ذخیره‌سازی رمزگذاری می‌شود.</p></div></div>
-  <form id="memory-form">
-    <label for="memory-content">یادداشت</label>
-    <textarea id="memory-content" name="content" maxlength="1500" required placeholder="یک نکته یا یادداشت مهم…"></textarea>
-    <button class="primary" type="submit">ذخیره یادداشت</button>
-  </form>
-  <div class="items" id="memory-list"><div class="empty">هنوز یادداشتی ذخیره نشده است.</div></div>
-</section>
-<section class="panel" id="panel-reminders">
-  <div class="panel-head"><div><h2>یادآورها</h2><p>زمان را بر اساس منطقه زمانی دستگاه انتخاب کن.</p></div></div>
-  <form id="reminder-form">
-    <label for="reminder-content">متن یادآور</label>
-    <input id="reminder-content" name="content" maxlength="500" required placeholder="مثلاً مرور درس شبکه">
-    <label for="reminder-date">زمان یادآوری</label>
-    <input id="reminder-date" name="due_at" type="datetime-local" required>
-    <button class="primary" type="submit">ساخت یادآور</button>
-  </form>
-  <div class="items" id="reminder-list"><div class="empty">یادآور فعالی وجود ندارد.</div></div>
-</section>
-<section class="panel" id="panel-fraso">
-  <div class="panel-head"><div><h2>استودیوی انتشار فراسو</h2><p>پیش‌نویس را بساز؛ تأیید نهایی در گفت‌وگوی خصوصی تلگرام انجام می‌شود.</p></div></div>
-  <form id="fraso-form">
-    <label for="fraso-text">متن پست کانال</label>
-    <textarea id="fraso-text" name="text" maxlength="3800" required placeholder="متن پست فراسو را اینجا بنویس…"></textarea>
-    <div class="item-meta"><span id="fraso-character-count">۰ / ۳۸۰۰</span><span>فقط متن در این نسخه</span></div>
-    <button class="primary" id="fraso-submit" type="submit">ساخت پیش‌نویس و ارسال برای تأیید</button>
-  </form>
-  <article class="item" id="fraso-status" aria-live="polite"><div class="item-main">هنوز پیش‌نویسی ساخته نشده است.</div><div class="item-meta"><span>انتشار مستقیم از این صفحه غیرفعال است.</span></div></article>
-  <div class="item-actions"><button class="secondary" id="refresh-fraso-status" type="button" disabled>به‌روزرسانی وضعیت</button></div>
-  <p class="notice">پس از ساخت پیش‌نویس، ربات یک پیام خصوصی شامل پیش‌نمایش و دکمه‌های «تأیید و انتشار» و «لغو» می‌فرستد. تا وقتی تأیید نکنی، چیزی در کانال منتشر نمی‌شود.</p>
-</section>
-<section class="panel" id="panel-commands">
-  <div class="panel-head"><div><h2>فرمان‌های ربات</h2><p>فهرست به‌روز فرمان‌های عمومی و مالک؛ اجرای فرمان در گفت‌وگوی تلگرام انجام می‌شود.</p></div></div>
-  <div class="command-toolbar">
-    <input id="command-search" type="search" maxlength="80" placeholder="جست‌وجوی نام یا توضیح فرمان…" aria-label="جست‌وجوی فرمان‌ها">
-    <div class="item-meta"><span id="commands-count">در حال دریافت فهرست…</span><button class="secondary" id="close-mini-app" type="button">بازگشت به گفت‌وگو</button></div>
+  <div class="hero-content">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>DANIK · PERSONAL WORKSPACE</div>
+    <h1>فضای شخصی تو، <span>مرتب و متمرکز.</span></h1>
+    <p>کارها را پیگیری کن، یادداشت‌های مهم را نگه دار و برای زمان مناسب یادآور بساز. هر بخش برای یک کار مشخص طراحی شده تا سریع‌تر به نتیجه برسی.</p>
+    <div class="hero-actions"><button class="hero-button primary" type="button" data-open-tab="tasks"><span aria-hidden="true">＋</span>ثبت یک کار جدید</button><button class="hero-button secondary" type="button" data-open-tab="reminders"><span aria-hidden="true">◷</span>ساخت یادآور</button></div>
   </div>
-  <div class="command-list" id="command-list"><div class="empty">برای دریافت فهرست فرمان‌ها، برنامه را از داخل تلگرام باز کن.</div></div>
-  <p class="notice">فرمان‌های مالک فقط پس از اعتبارسنجی نشست رسمی تلگرام به این صفحه تحویل داده می‌شوند. برای اجرا، فرمان را کپی کن و در گفت‌وگوی ربات بفرست.</p>
+  <div class="hero-art" aria-hidden="true"><div class="art-orbit"></div><div class="art-core">D</div><div class="art-chip one"><i></i>فضای خصوصی</div><div class="art-chip two"><i></i>رمزگذاری داده‌ها</div></div>
 </section>
+<section class="metrics" aria-label="خلاصه فضای شخصی">
+  <div class="stat"><div class="stat-icon" aria-hidden="true">✓</div><div><b id="task-count">—</b><span>کار باز</span></div></div>
+  <div class="stat"><div class="stat-icon" aria-hidden="true">▤</div><div><b id="memory-count">—</b><span>یادداشت ذخیره‌شده</span></div></div>
+  <div class="stat"><div class="stat-icon" aria-hidden="true">◷</div><div><b id="reminder-count">—</b><span>یادآور فعال</span></div></div>
+</section>
+<div class="workspace-grid">
+  <aside class="sidebar">
+    <div class="sidebar-heading">فضای کاری</div>
+    <nav role="tablist" aria-label="بخش‌های برنامه">
+      <button id="tab-overview" type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0"><span class="nav-icon" aria-hidden="true">⌂</span><span>نمای کلی</span></button>
+      <button id="tab-tasks" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✓</span><span>کارها</span></button>
+      <button id="tab-memories" type="button" role="tab" data-tab="memories" aria-controls="panel-memories" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">▤</span><span>یادداشت‌ها</span></button>
+      <button id="tab-reminders" type="button" role="tab" data-tab="reminders" aria-controls="panel-reminders" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">◷</span><span>یادآورها</span></button>
+      <button id="tab-commands" type="button" role="tab" data-tab="commands" aria-controls="panel-commands" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">⌘</span><span>فرمان‌ها</span></button>
+      <button id="tab-fraso" type="button" role="tab" data-tab="fraso" aria-controls="panel-fraso" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✦</span><span>استودیوی فراسو</span></button>
+    </nav>
+    <div class="sidebar-footer"><span class="shield" aria-hidden="true">◈</span><span>این فضا فقط برای حساب مالک در دسترس است. داده‌های شخصی پیش از ذخیره‌سازی رمزگذاری می‌شوند.</span></div>
+  </aside>
+  <div class="content-area">
+    <section class="panel active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="panel-head"><div><span class="panel-kicker">OVERVIEW</span><h2>نگاهی به فضای شخصی</h2><p>وضعیت کارها و تازه‌ترین موارد ثبت‌شده را اینجا می‌بینی.</p></div><span class="panel-badge">PRIVATE WORKSPACE</span></div>
+      <div class="overview-grid">
+        <div class="overview-main"><div class="section-caption">آخرین فعالیت‌ها</div><div class="items" id="recent-items"><div class="empty">برای دریافت اطلاعات، برنامه را از دکمهٔ Open App در تلگرام باز کن.</div></div></div>
+        <aside class="overview-side">
+          <div class="surface-card connection-card"><h3>وضعیت اتصال‌ها</h3><div class="item" id="bridge-health"><div class="item-main">وضعیت اتصال ابزارهای محلی در حال بررسی است…</div><div class="item-meta"><span>آخرین وضعیت ارتباط در همین‌جا نمایش داده می‌شود.</span></div></div></div>
+          <div class="surface-card trust-card"><h3>حریم خصوصی</h3><p>این بخش به نشست معتبر تلگرام و دسترسی مالک وابسته است. متن کارها، یادداشت‌ها و یادآورها پیش از ذخیره‌سازی رمزگذاری می‌شود.</p></div>
+        </aside>
+      </div>
+    </section>
+    <section class="panel" id="panel-tasks" role="tabpanel" aria-label="کارهای شخصی">
+      <div class="panel-head"><div><span class="panel-kicker">TASKS</span><h2>کارهای شخصی</h2><p>کار را ثبت کن؛ بعد از انجام، وضعیتش را به‌سادگی تکمیل کن.</p></div></div>
+      <form class="entry-form" id="task-form"><label for="task-title">عنوان کار</label><input id="task-title" name="title" maxlength="200" required placeholder="مثلاً مرور مبانی پایتون"><button class="primary" type="submit">＋ ثبت کار</button></form>
+      <div class="items" id="task-list"><div class="empty">هنوز کاری ثبت نشده است.</div></div>
+    </section>
+    <section class="panel" id="panel-memories" role="tabpanel" aria-label="یادداشت‌های شخصی">
+      <div class="panel-head"><div><span class="panel-kicker">NOTES</span><h2>یادداشت‌های شخصی</h2><p>نکته‌ها و اطلاعاتی را نگه دار که می‌خواهی بعداً به آن‌ها برگردی.</p></div></div>
+      <form class="entry-form" id="memory-form"><label for="memory-content">متن یادداشت</label><textarea id="memory-content" name="content" maxlength="1500" required placeholder="یک نکته یا یادداشت مهم…"></textarea><button class="primary" type="submit">ذخیره یادداشت</button></form>
+      <div class="items" id="memory-list"><div class="empty">هنوز یادداشتی ذخیره نشده است.</div></div>
+    </section>
+    <section class="panel" id="panel-reminders" role="tabpanel" aria-label="یادآورها">
+      <div class="panel-head"><div><span class="panel-kicker">REMINDERS</span><h2>یادآورها</h2><p>برای کارهای زمان‌دار، یادآور بساز تا پیام آن در تلگرام برایت ارسال شود.</p></div></div>
+      <form class="entry-form reminder-form" id="reminder-form"><label for="reminder-content">متن یادآور</label><input id="reminder-content" name="content" maxlength="500" required placeholder="مثلاً مرور درس شبکه"><label for="reminder-date">زمان یادآوری · منطقه زمانی دستگاه</label><input id="reminder-date" name="due_at" type="datetime-local" required><button class="primary" type="submit">◷ ساخت یادآور</button></form>
+      <div class="items" id="reminder-list"><div class="empty">یادآور فعالی وجود ندارد.</div></div>
+    </section>
+    <section class="panel" id="panel-fraso" role="tabpanel" aria-label="استودیوی انتشار فراسو">
+      <div class="panel-head"><div><span class="panel-kicker">FARASOO STUDIO</span><h2>استودیوی انتشار فراسو</h2><p>متن پست را آماده کن؛ تأیید نهایی انتشار در گفت‌وگوی خصوصی تلگرام انجام می‌شود.</p></div></div>
+      <form class="entry-form" id="fraso-form"><label for="fraso-text">متن پست کانال</label><textarea id="fraso-text" name="text" maxlength="3800" required placeholder="متن پست فراسو را اینجا بنویس…"></textarea><div class="item-meta"><span id="fraso-character-count">۰ / ۳۸۰۰</span><span>حداکثر ۳۸۰۰ نویسه</span></div><button class="primary" id="fraso-submit" type="submit">ساخت پیش‌نویس و درخواست تأیید</button></form>
+      <article class="item" id="fraso-status" aria-live="polite"><div class="item-main">هنوز پیش‌نویسی ساخته نشده است.</div><div class="item-meta"><span>انتشار مستقیم از این صفحه انجام نمی‌شود.</span></div></article>
+      <div class="item-actions"><button class="secondary" id="refresh-fraso-status" type="button" disabled>به‌روزرسانی وضعیت</button></div>
+      <p class="notice">پس از ساخت پیش‌نویس، ربات یک پیام خصوصی شامل پیش‌نمایش و دکمه‌های «تأیید و انتشار» و «لغو» می‌فرستد. تا وقتی تأیید نکنی، چیزی در کانال منتشر نمی‌شود.</p>
+    </section>
+    <section class="panel" id="panel-commands" role="tabpanel" aria-label="فرمان‌های ربات">
+      <div class="panel-head"><div><span class="panel-kicker">COMMAND DIRECTORY</span><h2>راهنمای فرمان‌ها</h2><p>فهرست کامل فرمان‌های مجاز را جست‌وجو کن؛ برای اجرا، فرمان را در گفت‌وگوی تلگرام بفرست.</p></div></div>
+      <div class="command-toolbar"><input id="command-search" type="search" maxlength="80" placeholder="جست‌وجوی نام یا توضیح فرمان…" aria-label="جست‌وجوی فرمان‌ها"><div class="item-meta"><span id="commands-count">در حال دریافت فهرست…</span><span class="filter-note">فهرست بر اساس سطح دسترسی حساب نمایش داده می‌شود.</span></div></div>
+      <div class="command-list" id="command-list"><div class="empty">برای دریافت فهرست فرمان‌ها، برنامه را از داخل تلگرام باز کن.</div></div>
+      <p class="notice">فرمان‌های مالک فقط پس از اعتبارسنجی نشست رسمی تلگرام به این صفحه تحویل داده می‌شوند. پنهان‌بودن یک فرمان در منوی تلگرام به معنی حذف قابلیت آن نیست؛ فهرست کامل از همین بخش قابل جست‌وجو است.</p>
+    </section>
+  </div>
+</div>
 <footer>داده‌های خصوصی با نشست تأییدشده تلگرام و دسترسی مالک کنترل می‌شوند. از اشتراک‌گذاری این صفحه یا حساب تلگرام خودداری کن.</footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -168,7 +229,8 @@ var connection=document.getElementById("connection");
 function syncTheme(){var scheme=tg&&tg.colorScheme==="dark"?"dark":"light";document.documentElement.dataset.theme=scheme;var meta=document.querySelector("meta[name=theme-color]");if(meta)meta.setAttribute("content",scheme==="dark"?"#0d191d":"#f3f8f7")}
 if(tg&&typeof tg.onEvent==="function")tg.onEvent("themeChanged",syncTheme);syncTheme();
 function showToast(message){var node=document.getElementById("toast");node.textContent=message;node.style.display="block";if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(function(){node.style.display="none"},3200)}
-function showPanel(name){panels.forEach(function(key){document.getElementById("panel-"+key).classList.toggle("active",key===name)});document.querySelectorAll("nav button[data-tab]").forEach(function(button){if(button.dataset.tab===name)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});if(tg&&tg.BackButton&&typeof tg.BackButton.hide==="function")tg.BackButton.hide()}
+function confirmAction(message){if(tg&&typeof tg.showConfirm==="function")return new Promise(function(resolve){tg.showConfirm(message,resolve)});return Promise.resolve(window.confirm(message))}
+function showPanel(name){panels.forEach(function(key){document.getElementById("panel-"+key).classList.toggle("active",key===name)});document.querySelectorAll("nav button[data-tab]").forEach(function(button){var selected=button.dataset.tab===name;button.setAttribute("aria-selected",selected?"true":"false");button.tabIndex=selected?0:-1});if(tg&&tg.BackButton&&typeof tg.BackButton.hide==="function")tg.BackButton.hide()}
 function element(tag,className,text){var node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node}
 function makeEmpty(text){return element("div","empty",text)}
 function localDate(seconds){if(!Number.isFinite(Number(seconds)))return "زمان نامشخص";return new Date(Number(seconds)*1000).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"})}
@@ -177,14 +239,17 @@ function renderTasks(){var root=document.getElementById("task-list");root.replac
 function renderMemories(){var root=document.getElementById("memory-list");root.replaceChildren();if(!state.memories.length){root.appendChild(makeEmpty("هنوز یادداشتی ذخیره نشده است."));return}state.memories.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));meta.appendChild(element("span","","رمزگذاری‌شده"));card.appendChild(meta);var actions=element("div","item-actions");var remove=element("button","secondary danger","حذف یادداشت");remove.type="button";remove.dataset.action="delete-memory";remove.dataset.id=item.id;actions.appendChild(remove);card.appendChild(actions);root.appendChild(card)})}
 function renderReminders(){var root=document.getElementById("reminder-list");root.replaceChildren();if(!state.reminders.length){root.appendChild(makeEmpty("یادآور فعالی وجود ندارد."));return}state.reminders.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","زمان: "+localDate(item.due_at)));meta.appendChild(element("span","","فعال"));card.appendChild(meta);var actions=element("div","item-actions");var cancel=element("button","secondary danger","لغو یادآور");cancel.type="button";cancel.dataset.action="cancel-reminder";cancel.dataset.id=item.id;actions.appendChild(cancel);card.appendChild(actions);root.appendChild(card)})}
 function renderOverview(){var root=document.getElementById("recent-items");root.replaceChildren();var latest=[];state.tasks.slice(0,3).forEach(function(item){latest.push({kind:"کار",text:item.title,at:item.created_at})});state.memories.slice(0,2).forEach(function(item){latest.push({kind:"یادداشت",text:item.content,at:item.created_at})});state.reminders.slice(0,2).forEach(function(item){latest.push({kind:"یادآور",text:item.content,at:item.due_at})});latest.sort(function(a,b){return b.at-a.at});if(!latest.length){root.appendChild(makeEmpty("هنوز داده‌ای ثبت نشده است. از بخش‌های کارها، یادداشت‌ها یا یادآورها شروع کن."));return}latest.slice(0,6).forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.text));var meta=element("div","item-meta");meta.appendChild(element("span","",item.kind));meta.appendChild(element("span","",localDate(item.at)));card.appendChild(meta);root.appendChild(card)})}
-function renderBridgeHealth(){var root=document.getElementById("bridge-health");if(!root)return;root.replaceChildren();var health=state.bridgeHealth;if(!health){root.appendChild(element("div","item-main","وضعیت اتصال ابزارهای محلی دریافت نشد."));return}var online=health.online===true;root.appendChild(element("div","item-main",online?"اتصال ابزارهای محلی فعال است":"اتصال ابزارهای محلی در دسترس نیست"));var detail=health.last_seen_at?"آخرین ارتباط موفق: "+localDate(health.last_seen_at):"هنوز ارتباط موفقی ثبت نشده است.";root.appendChild(element("div","item-meta",detail))}
-async function refreshBridgeHealth(){var data=await api("/mini-app/api/connection","GET");state.bridgeHealth=data.local_bridge||null;renderBridgeHealth()}
+function renderBridgeHealth(){var root=document.getElementById("bridge-health");if(!root)return;root.replaceChildren();var health=state.bridgeHealth;if(!health){root.appendChild(element("div","item-main","وضعیت اتصال ابزارهای محلی دریافت نشد."));return}var local=health.local||null;var hub=health.hub||null;var localOnline=local&&local.online===true;root.appendChild(element("div","item-main",localOnline?"ارتباط سرویس محلی فعال است":"ارتباط سرویس محلی در حال حاضر فعال نیست"));root.appendChild(element("div","item-meta",local&&local.last_seen_at?"آخرین ارتباط موفق: "+localDate(local.last_seen_at):"هنوز ارتباط موفقی ثبت نشده است."));var labels={authenticated:"اتصال به سرویس محلی SIA: تأییدشده",not_paired:"اتصال به سرویس محلی SIA: جفت نشده",disabled:"اتصال سرویس محلی SIA غیرفعال است",unavailable:"وضعیت سرویس محلی SIA در دسترس نیست",scope_missing:"مجوز لازم برای اتصال به سرویس محلی SIA موجود نیست",stale:"آخرین وضعیت اتصال به SIA قدیمی است",unknown:"وضعیت اتصال به سرویس محلی SIA هنوز مشخص نیست"};root.appendChild(element("div","item-meta",labels[hub&&hub.status]||labels.unknown))}
+async function refreshBridgeHealth(){var data=await api("/mini-app/api/connection","GET");state.bridgeHealth={local:data.local_bridge||null,hub:data.hub_pairing||null};renderBridgeHealth()}
 function renderCommands(){var root=document.getElementById("command-list");var query=document.getElementById("command-search").value.trim().toLocaleLowerCase();root.replaceChildren();var filtered=state.commands.filter(function(item){return ("/"+item.command+" "+item.description).toLocaleLowerCase().includes(query)});document.getElementById("commands-count").textContent=filtered.length+" از "+state.commands.length+" فرمان";if(!filtered.length){root.appendChild(makeEmpty(query?"فرمانی با این جست‌وجو پیدا نشد.":"فهرست فرمانی در دسترس نیست."));return}filtered.forEach(function(item){var card=element("article","command-card");var top=element("div","command-top");top.appendChild(element("code","command-name","/"+item.command));top.appendChild(element("span","command-scope",item.scope==="public"?"عمومی":"مالک"));card.appendChild(top);card.appendChild(element("div","command-description",item.description));var actions=element("div","command-actions");var copy=element("button","secondary","کپی فرمان");copy.type="button";copy.dataset.action="copy-command";copy.dataset.command=item.command;actions.appendChild(copy);card.appendChild(actions);root.appendChild(card)})}
 async function refreshCommands(){var data=await api("/mini-app/api/commands","GET");state.commands=(data.publicCommands||[]).map(function(item){return Object.assign({scope:"public"},item)}).concat((data.ownerCommands||[]).map(function(item){return Object.assign({scope:"owner"},item)}));state.commandsLoaded=true;renderCommands()}
 function render(){document.getElementById("task-count").textContent=String(state.tasks.length);document.getElementById("memory-count").textContent=String(state.memories.length);document.getElementById("reminder-count").textContent=String(state.reminders.length);renderTasks();renderMemories();renderReminders();renderOverview()}
 async function refresh(){var data=await api("/mini-app/api/dashboard","GET");state.tasks=data.tasks||[];state.memories=data.memories||[];state.reminders=data.reminders||[];render();connection.textContent="متصل به DANIK";connection.style.color="var(--ok)";refreshBridgeHealth().catch(function(){state.bridgeHealth=null;renderBridgeHealth()})}
 function setDateMinimum(){var value=new Date(Date.now()+60000);value.setMinutes(value.getMinutes()-value.getTimezoneOffset());document.getElementById("reminder-date").min=value.toISOString().slice(0,16)}
 document.querySelector("nav").addEventListener("click",function(event){var button=event.target.closest("button[data-tab]");if(!button)return;showPanel(button.dataset.tab);if(button.dataset.tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد. اتصال را بررسی کن.")})});
+document.querySelector("nav[role=tablist]").addEventListener("keydown",function(event){var current=event.target.closest("button[data-tab]");if(!current)return;var index=panels.indexOf(current.dataset.tab);var next=index;if(event.key==="ArrowRight")next=(index+1)%panels.length;else if(event.key==="ArrowLeft")next=(index+panels.length-1)%panels.length;else if(event.key==="Home")next=0;else if(event.key==="End")next=panels.length-1;else return;event.preventDefault();var target=document.getElementById("tab-"+panels[next]);target.focus();showPanel(panels[next]);if(panels[next]==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")})});
+document.getElementById("refresh-workspace").addEventListener("click",async function(){var button=this;button.disabled=true;try{await refresh();if(state.commandsLoaded)await refreshCommands();showToast("اطلاعات به‌روز شد.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("به‌روزرسانی انجام نشد؛ اتصال را بررسی کن.")}finally{button.disabled=false}});
+document.querySelectorAll("[data-open-tab]").forEach(function(button){button.addEventListener("click",function(){var name=button.getAttribute("data-open-tab");showPanel(name);if(name==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")});if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")})});
 document.getElementById("command-search").addEventListener("input",renderCommands);
 document.getElementById("fraso-text").addEventListener("input",function(){document.getElementById("fraso-character-count").textContent=String(this.value.length)+" / ۳۸۰۰"});
 async function refreshFrasoStatus(){if(!state.frasoDraftId)return;var data=await api("/mini-app/api/fraso/drafts/"+encodeURIComponent(state.frasoDraftId),"GET");var root=document.getElementById("fraso-status");root.replaceChildren();var labels={pending:"پیش‌نویس در انتظار تأیید تلگرامی است.",sending:"در حال ارسال…",sent:"پست با موفقیت در کانال منتشر شده است.",cancelled:"پیش‌نویس لغو شده است.",delivery_unknown:"نتیجه ارسال قطعی نیست؛ کانال را بررسی کن و دوباره ارسال نکن.",unknown:"وضعیت پیش‌نویس مشخص نیست."};root.appendChild(element("div","item-main",labels[data.status]||labels.unknown));var details=[];if(data.telegramMessageId)details.push("شناسه پیام: "+data.telegramMessageId);if(data.expiresAt&&data.status==="pending")details.push("اعتبار تا: "+localDate(data.expiresAt));if(data.publishedAt)details.push("زمان انتشار: "+localDate(data.publishedAt));root.appendChild(element("div","item-meta",details.join(" · ")||"شناسه پیش‌نویس: "+state.frasoDraftId));}
@@ -195,7 +260,7 @@ document.addEventListener("click",async function(event){var button=event.target.
 document.getElementById("task-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("task-title");var title=input.value.trim();if(!title)return;try{await api("/mini-app/api/tasks","POST",{title:title});input.value="";await refresh();showToast("کار ثبت شد.")}catch(_){showToast("ثبت کار انجام نشد. اتصال را بررسی کن.")}});
 document.getElementById("memory-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("memory-content");var content=input.value.trim();if(!content)return;try{await api("/mini-app/api/memories","POST",{content:content});input.value="";await refresh();showToast("یادداشت به‌صورت رمزگذاری‌شده ذخیره شد.")}catch(_){showToast("ذخیره یادداشت انجام نشد.")}});
 document.getElementById("reminder-form").addEventListener("submit",async function(event){event.preventDefault();var content=document.getElementById("reminder-content").value.trim();var value=document.getElementById("reminder-date").value;if(!content||!value)return;try{await api("/mini-app/api/reminders","POST",{content:content,due_at:new Date(value).toISOString()});document.getElementById("reminder-content").value="";document.getElementById("reminder-date").value="";setDateMinimum();await refresh();showToast("یادآور ساخته شد.")}catch(_){showToast("زمان یادآور باید بین یک دقیقه تا یک سال آینده باشد.")}});
-document.addEventListener("click",async function(event){var button=event.target.closest("button[data-action]");if(!button)return;var action=button.dataset.action;var id=button.dataset.id;if(!id)return;button.disabled=true;try{if(action==="complete-task")await api("/mini-app/api/tasks/"+id,"PATCH",{status:"done"});else if(action==="delete-memory")await api("/mini-app/api/memories/"+id,"DELETE");else if(action==="cancel-reminder")await api("/mini-app/api/reminders/"+id,"PATCH",{status:"cancelled"});else return;await refresh();showToast(action==="complete-task"?"کار تکمیل شد.":action==="delete-memory"?"یادداشت حذف شد.":"یادآور لغو شد.")}catch(_){button.disabled=false;showToast("عملیات انجام نشد. دوباره تلاش کن.")}});
+document.addEventListener("click",async function(event){var button=event.target.closest("button[data-action]");if(!button)return;var action=button.dataset.action;var id=button.dataset.id;if(!id)return;if(action==="delete-memory"&&!(await confirmAction("این یادداشت برای همیشه حذف شود؟")))return;if(action==="cancel-reminder"&&!(await confirmAction("این یادآور لغو شود؟")))return;button.disabled=true;try{if(action==="complete-task")await api("/mini-app/api/tasks/"+id,"PATCH",{status:"done"});else if(action==="delete-memory")await api("/mini-app/api/memories/"+id,"DELETE");else if(action==="cancel-reminder")await api("/mini-app/api/reminders/"+id,"PATCH",{status:"cancelled"});else return;await refresh();showToast(action==="complete-task"?"کار تکمیل شد.":action==="delete-memory"?"یادداشت حذف شد.":"یادآور لغو شد.")}catch(_){button.disabled=false;showToast("عملیات انجام نشد. دوباره تلاش کن.")}});
 setDateMinimum();
 if(!tg||!initData){connection.textContent="نشست تلگرام لازم است";showToast("این برنامه را از دکمه Open App داخل تلگرام باز کن.");return}
 tg.ready();if(typeof tg.expand==="function")tg.expand();

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Main Mini App is the personal workspace opened from the bot profile's **Open App** button. It is the web interface for owner-scoped EL_AI productivity records; ordinary assistant conversation remains in Telegram chat.
+The DANIK Mini App is the owner's private workspace, opened from the Telegram chat menu or the bot profile's **Open App** button. It provides task, note and reminder management, a searchable command directory and the Fraso publishing draft flow; ordinary assistant conversation remains in Telegram chat.
 
 ## Production URL
 
@@ -16,12 +16,13 @@ Cloudflare's deployment API read-back on 2026-12-09 confirms Worker version `62`
 
 ## Initial capabilities
 
-- Read the owner's open Native EL_AI tasks; create and complete a task.
-- Read, create, and delete encrypted Native EL_AI notes.
-- Read, create, and cancel pending Native EL_AI reminders.
-- Show a compact personal dashboard in Persian RTL, with mobile and Telegram theme support.
+- Read the owner's open DANIK tasks; create and complete a task.
+- Read, create, and delete encrypted DANIK notes.
+- Read, create, and cancel pending DANIK reminders.
+- Show a redesigned Persian RTL workspace with responsive navigation, quick actions, live summary counts, light/dark Telegram theme support and accessible keyboard-operated tabs.
+- Keep the everyday Telegram command menu compact while preserving the complete owner command catalogue in the authenticated Mini App directory.
 
-The app reads and writes the existing `NATIVE_DB` tables. Task titles, note contents, and reminder text are encrypted with the existing `QUEUE_ENCRYPTION_KEY` before insertion and decrypted only after server-side Telegram validation.
+The app reads and writes the existing `NATIVE_DB` tables. The current interface is a presentation-layer update; it does not change the underlying storage model or migration requirements. Task titles, note contents, and reminder text are encrypted with the existing `QUEUE_ENCRYPTION_KEY` before insertion and decrypted only after server-side Telegram validation.
 
 ## Authentication and privacy
 
@@ -32,7 +33,7 @@ The app reads and writes the existing `NATIVE_DB` tables. Task titles, note cont
 - The HTML has a restrictive Content Security Policy, Telegram-only frame ancestors, and no third-party API calls.
 - User input is rendered as text, not HTML.
 
-Native EL_AI task, note and reminder data is local to this Telegram runtime. It is not HUB's canonical cross-product task or private-memory state.
+DANIK task, note and reminder records are local to this Telegram runtime. They are separate from records managed by the optional local SIA integration.
 
 ## Local Bridge liveness
 

@@ -136,8 +136,14 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /color-scheme:light dark/);
   assert.doesNotMatch(html, /MR_SIAVASH_EL_AI|\bHUB\b|EL_AI/);
   assert.match(html, /telegram-web-app\.js/);
-  assert.match(html, /فرمان‌های ربات/);
+  assert.match(html, /راهنمای فرمان‌ها/);
   assert.match(html, /command-search/);
+  assert.match(html, /workspace-grid/);
+  assert.match(html, /hero-actions/);
+  assert.match(html, /refresh-workspace/);
+  assert.match(html, /aria-selected="true"/);
+  assert.match(html, /nav button\[aria-selected="true"\]/);
+  assert.match(html, /id="tab-overview"/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });

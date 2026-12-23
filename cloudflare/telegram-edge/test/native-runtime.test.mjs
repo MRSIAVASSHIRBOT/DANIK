@@ -480,10 +480,12 @@ test("public and owner dashboard widgets fit Telegram limits and keep private sh
     assert.match(html, /data-action="help"/);
     assert.match(html, /درخواستت را مستقیم بنویس/);
     assert.match(html, /پیام عادی بفرست/);
+    assert.equal(html.includes("دکمهٔ «فضای شخصی» کنار کادر پیام را باز کن"), isOwner);
     assert.doesNotMatch(html, /data-action="stats"|data-action="tools"|data-action="telegram"/);
     assert.match(html, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
     assert.match(html, /prefers-reduced-motion/);
-    assert.match(html, /<span class="ico">🛡️<\/span> حریم خصوصی/);
+    assert.match(html, /data-action="privacy"[\s\S]*?🛡️[\s\S]*?حریم خصوصی/);
+    assert.match(html, /مسیرهای اصلی/);
     assert.equal(html.includes('data-action="work"'), isOwner);
     assert.equal(html.includes('data-action="owner"'), isOwner);
     assert.equal(html.includes('data-action="business"'), isOwner);
@@ -1366,38 +1368,19 @@ test("dashboard registers public Telegram commands and owner-only commands at na
   });
   assert.equal(publicCalls.some((call) => call.method === "setChatMenuButton"), false,
     "public chats must not receive the owner-only Mini App entry");
-  assert.ok(ownerRegistrations[1].params.commands.some((item) => item.command === "task"));
-  assert.ok(ownerRegistrations[1].params.commands.some((item) => item.command === "persona"));
-  for (const command of ["done", "forget", "cancelremind", "tools_local", "calc", "textstats", "jsoncheck", "poll", "post", "quiz", "bizreadmode", "bizafk", "bizbio", "bizname", "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget"]) {
-    assert.ok(ownerRegistrations[1].params.commands.some((item) => item.command === command), "owner menu should include /" + command);
-    assert.equal(publicRegistration[0].params.commands.some((item) => item.command === command), false, "owner command must not appear in public menu");
-  }
+  assert.ok(ownerRegistrations[1].params.commands.length <= 22, "the owner menu should stay focused rather than expose the entire catalogue");
   assert.deepEqual(publicRegistration[0].params.commands.map(item => item.command), [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website", "fun",
   ]);
-  assert.deepEqual(ownerRegistrations[1].params.commands.map(item => item.command), [
+  const ownerCommandNames = ownerRegistrations[1].params.commands.map(item => item.command);
+  assert.deepEqual(ownerCommandNames, [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website", "fun",
-    "pairinfo", "pair", "hub", "tools", "agents", "agent", "note", "notes",
     "task", "tasks", "done", "memory", "memories", "forget",
-    "remind", "reminders", "cancelremind",
-    "model", "devices", "deviceopen", "devicestatus", "session", "persona", "intent", "translate", "summarize", "research",
-    "tools_local", "calc", "textstats", "jsoncheck", "poll", "post", "quiz", "self",
-    "biz", "bizpause", "bizassist", "bizquick", "bizstatus",
-    "bizreadmode", "bizafk", "bizbio", "bizname",
-    "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget",
-    "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker",
-    "queue", "winstatus", "wintasks", "winprocesses",
-    "interact",
+    "remind", "reminders", "cancelremind", "post", "biz", "bizpause",
   ]);
-  for (const command of ["winstatus", "wintasks", "winprocesses"]) {
-    assert.equal(publicRegistration[0].params.commands.some((item) => item.command === command), false, "EL_AGENT command must remain owner-only: /" + command);
-  }
-  for (const command of ["self", "biz", "bizpause", "bizassist", "bizquick", "bizstatus"]) {
-    assert.ok(ownerRegistrations[1].params.commands.some((item) => item.command === command), "owner menu should include /" + command);
-    assert.equal(publicRegistration[0].params.commands.some((item) => item.command === command), false, "Business command must not appear in public menu");
-  }
-  for (const command of ["number", "sticker", "gpinfo", "uchk", "namechk", "botsettings", "botinvite"]) {
-    assert.equal(ownerRegistrations[1].params.commands.some((item) => item.command === command), false, "low-priority command must not crowd the main menu: /" + command);
+  for (const command of ["pairinfo", "pair", "hub", "tools", "agents", "agent", "note", "notes", "devices", "deviceopen", "devicestatus", "intent", "translate", "summarize", "tools_local", "textstats", "jsoncheck", "quiz", "self", "bizassist", "bizquick", "bizstatus", "bizreadmode", "bizafk", "bizbio", "bizname", "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget", "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker", "queue", "winstatus", "wintasks", "winprocesses", "interact", "number", "sticker", "gpinfo", "uchk", "namechk", "botsettings", "botinvite"]) {
+    assert.equal(ownerCommandNames.includes(command), false, "secondary command should remain available in the full directory, not the everyday Telegram menu: /" + command);
+    assert.equal(publicRegistration[0].params.commands.some((item) => item.command === command), false, "owner-only or secondary command must not appear in the public menu: /" + command);
   }
 });
 
