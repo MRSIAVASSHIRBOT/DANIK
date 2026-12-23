@@ -17,7 +17,7 @@ const MINI_APP_HTML = `<!doctype html>
 <title>DANIK | فضای شخصی</title>
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 <style>
-:root{color-scheme:light;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f3f8f7;color:#173236;--bg:#f3f8f7;--surface:#fff;--surface-soft:#edf5f4;--text:#173236;--muted:#637d80;--line:rgba(20,75,77,.13);--accent:#20b8aa;--accent-strong:#087f77;--danger:#b84c58;--ok:#178575;--shadow:0 14px 36px rgba(20,65,66,.08)}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f3f8f7;color:#173236;--bg:#f3f8f7;--surface:#fff;--surface-soft:#edf5f4;--text:#173236;--muted:#637d80;--line:rgba(20,75,77,.13);--accent:#20b8aa;--accent-strong:#087f77;--danger:#b84c58;--ok:#178575;--shadow:0 14px 36px rgba(20,65,66,.08)}
 :root[data-theme="dark"]{color-scheme:dark;background:#0d191d;color:#e8f4f2;--bg:#0d191d;--surface:#15262b;--surface-soft:#1a3035;--text:#e8f4f2;--muted:#9bb2b2;--line:rgba(180,220,216,.14);--accent:#4bd4c4;--accent-strong:#8ce9dc;--danger:#ff9da7;--ok:#7be0c9;--shadow:0 16px 38px rgba(0,0,0,.24)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg)}
