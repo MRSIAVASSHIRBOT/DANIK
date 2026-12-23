@@ -70,8 +70,8 @@ nav{display:grid;gap:5px}
 nav button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:1px solid transparent;border-radius:12px;padding:9px 10px;background:transparent;color:var(--muted);text-align:right;font-size:11px;font-weight:700;transition:background .16s,border-color .16s,color .16s}
 .nav-icon{width:27px;height:27px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);color:var(--muted);font-size:13px}
 nav button:hover{background:var(--surface-soft);color:var(--text)}
-nav button[aria-current="page"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-strong)}
-nav button[aria-current="page"] .nav-icon{border-color:color-mix(in srgb,var(--accent) 24%,transparent);background:var(--surface);color:var(--accent-strong)}
+nav button[aria-selected="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent-strong)}
+nav button[aria-selected="true"] .nav-icon{border-color:color-mix(in srgb,var(--accent) 24%,transparent);background:var(--surface);color:var(--accent-strong)}
 .sidebar-footer{display:flex;align-items:flex-start;gap:9px;margin-top:16px;padding:12px 9px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;line-height:1.9}
 .sidebar-footer .shield{flex:none;color:var(--accent-strong);font-size:16px}
 .content-area{min-width:0}
