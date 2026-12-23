@@ -25,6 +25,7 @@ const expectedBindings = [
   ["TELEGRAM_WEBHOOK_SECRET", "secret_text"],
   ["TELEGRAM_WEBHOOK_URL", "plain_text"],
   ["FRASO_CHANNEL_ID", "plain_text"],
+  ["FRASO_PUBLIC_URL", "plain_text"],
   ["WEBHOOK_SETUP_SECRET", "secret_text"],
 ];
 const keepBindingTypes = ["ai", "d1", "plain_text", "secret_text"];
