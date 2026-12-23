@@ -16,9 +16,9 @@ Cloudflare's deployment API read-back on 2026-12-09 confirms Worker version `62`
 
 ## Initial capabilities
 
-- Read the owner's open Native EL_AI tasks; create and complete a task.
-- Read, create, and delete encrypted Native EL_AI notes.
-- Read, create, and cancel pending Native EL_AI reminders.
+- Read the owner's open DANIK tasks; create and complete a task.
+- Read, create, and delete encrypted DANIK notes.
+- Read, create, and cancel pending DANIK reminders.
 - Show a redesigned Persian RTL workspace with responsive navigation, quick actions, live summary counts, light/dark Telegram theme support and accessible keyboard-operated tabs.
 - Keep the everyday Telegram command menu compact while preserving the complete owner command catalogue in the authenticated Mini App directory.
 
@@ -33,7 +33,7 @@ The app reads and writes the existing `NATIVE_DB` tables. The current interface 
 - The HTML has a restrictive Content Security Policy, Telegram-only frame ancestors, and no third-party API calls.
 - User input is rendered as text, not HTML.
 
-Native EL_AI task, note and reminder data is local to this Telegram runtime. It is not HUB's canonical cross-product task or private-memory state.
+DANIK task, note and reminder records are local to this Telegram runtime. They are separate from records managed by the optional local SIA integration.
 
 ## Local Bridge liveness
 
