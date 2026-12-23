@@ -140,7 +140,7 @@ export function buildGuideRichHtml(page = "start", isOwner = false) {
     ],
     work: [
       "<h2>📌 وظایف</h2>",
-      "<blockquote>وظایف، یادداشت‌ها و یادآوری‌های این بخش در فضای خصوصی EL_AI ذخیره می‌شوند و با حافظه و وظایف مشترک HUB همگام نیستند.</blockquote>",
+      "<blockquote>وظایف، یادداشت‌ها و یادآوری‌های این بخش در فضای خصوصی DANIK رمزگذاری و ذخیره می‌شوند؛ اتصال سرویس محلی SIA جداگانه و اختیاری است.</blockquote>",
       "<p><code>/task عنوان کار</code> — ثبت وظیفه. نمونه: <code>/task مرور درس شبکه</code></p>",
       "<p><code>/tasks</code> — نمایش حداکثر ۱۰ وظیفه باز.</p>",
       "<p><code>/done TASK_ID</code> — تکمیل وظیفه با شناسه ۸ رقمی. نمونه: <code>/done a1b2c3d4</code></p>",
@@ -154,15 +154,15 @@ export function buildGuideRichHtml(page = "start", isOwner = false) {
       "<p>نمونه: <code>/remind 2026-12-10T18:30:00+01:00 | تمرین پایتون</code></p>",
       "<p><code>/reminders</code> — فهرست یادآوری‌های فعال (زمان‌ها به UTC نمایش داده می‌شوند).</p>",
       "<p><code>/cancelremind REMINDER_ID</code> — لغو یادآوری فعال با شناسه ۸ رقمی.</p>",
-      "<blockquote>وظایف، حافظه و یادآوری‌های این بخش فقط در فضای خصوصی مالک هستند و با HUB همگام نیستند.</blockquote>",
-      "<h2>🔗 اتصال اختیاری به HUB و EL_AGENT</h2>",
-      "<p><code>/agents</code> — فهرست متخصصان HUB بدون نمایش دستورهای داخلی؛ نیازمند Scope مستقل <code>agents:read</code>.</p>",
-      "<p><code>/agent هدف</code> — اجرای محدود روی مدل محلی HUB؛ نیازمند Scope مستقل <code>agents:run</code> و بدون دسترسی پیش‌فرض به حافظه خصوصی.</p>",
-      "<p><code>/devices</code> — نمایش فرادادهٔ دستگاه‌های جفت‌شده با HUB، بدون نمایش اعتبارنامه‌ها.</p>",
+      "<blockquote>وظایف، یادداشت‌ها و یادآوری‌ها در فضای خصوصی DANIK نگهداری می‌شوند و فقط در دسترس مالک هستند.</blockquote>",
+      "<h2>🔗 اتصال اختیاری به سرویس محلی SIA</h2>",
+      "<p><code>/agents</code> — فهرست Agentهای مجاز سرویس محلی SIA؛ بدون نمایش دستورهای داخلی؛ نیازمند Scope مستقل <code>agents:read</code>.</p>",
+      "<p><code>/agent هدف</code> — اجرای محدود روی سرویس محلی SIA؛ نیازمند Scope مستقل <code>agents:run</code> و بدون دسترسی پیش‌فرض به حافظه خصوصی.</p>",
+      "<p><code>/devices</code> — نمایش فرادادهٔ دستگاه‌های جفت‌شده با سرویس محلی SIA، بدون نمایش اعتبارنامه‌ها.</p>",
       "<p><code>/winprocesses [1..15]</code> — فهرست فقط‌خواندنی پردازش‌های حساب فعلی Windows (نام، PID و حافظهٔ مصرفی)؛ بدون command line، مسیر اجرایی یا امکان توقف پردازش.</p>",
       "<p><code>/deviceopen DEVICE_UUID APP</code> — ثبت درخواست محدود برای بازکردن <code>notepad</code>، <code>calculator</code>، <code>explorer</code>، <code>browser</code> یا <code>chatgpt</code>.</p>",
-      "<p><code>/devicestatus DEVICE_UUID TASK_UUID</code> — بررسی وضعیت همان درخواست در HUB.</p>",
-      "<p>این سه فرمان به اتصال HUB، مصرف‌کنندهٔ محلی EL_AI، Scopeهای جداگانهٔ ربات، مجوزهای مستقل مالک HUB و جفت‌سازی دستگاه نیاز دارند. اگر هر بخش خاموش یا بدون مجوز باشد، درخواست رد می‌شود.</p>",
+      "<p><code>/devicestatus DEVICE_UUID TASK_UUID</code> — بررسی وضعیت همان درخواست در سرویس محلی SIA.</p>",
+      "<p>این فرمان‌ها به اتصال سرویس محلی SIA، مصرف‌کنندهٔ محلی، Scopeهای جداگانهٔ ربات، مجوزهای مستقل مالک و جفت‌سازی دستگاه نیاز دارند. اگر هر بخش خاموش یا بدون مجوز باشد، درخواست رد می‌شود.</p>",
       "<blockquote>ثبت درخواست در صف به معنی اجرای برنامه نیست. هیچ فرمان Shell، اسکریپت دلخواه یا کنترل آزاد دستگاه از این مسیر پذیرفته نمی‌شود.</blockquote>",
     ],
     business: [
@@ -187,7 +187,7 @@ export function buildGuideRichHtml(page = "start", isOwner = false) {
       "<p><code>/bizstatus</code> — آخرین اتصال و مجوزهای ثبت‌شده.</p>",
       "<p><code>/bizafk set متن</code>، <code>/bizafk on</code> و <code>/bizafk off</code> — پاسخ‌گوی ساده غیبت با محدودیت چهار ساعت برای هر مخاطب. در حالت AI روشن، پاسخ‌گوی غیبت اجرا نمی‌شود تا دو پاسخ به یک پیام ارسال نشود.</p>",
       "<p><code>/bizbio متن</code> و <code>/bizname نام | نام خانوادگی</code> — ویرایش پروفایل Business فقط با مجوز زندهٔ متناظر.</p>",
-      "<blockquote>پیام مشتری به حافظه مالک، ابزارها، فرمان‌های خصوصی یا گفتگوهای EL_AI راه پیدا نمی‌کند. قابلیت‌های Business فقط با مجوز زنده همان اتصال انجام می‌شوند.</blockquote>",
+      "<blockquote>پیام مشتری به حافظه مالک، ابزارها، فرمان‌های خصوصی یا گفتگوهای خصوصی DANIK راه پیدا نمی‌کند. قابلیت‌های Business فقط با مجوز زنده همان اتصال انجام می‌شوند.</blockquote>",
       "<footer>تنظیمات ذخیره‌شده رمزگذاری می‌شوند. پیشنهاد AI پیش‌فرض خاموش است و هر ارسال به انتخاب مالک نیاز دارد.</footer>",
     ],
     tools: [
@@ -234,7 +234,7 @@ export function buildGuideRichHtml(page = "start", isOwner = false) {
     business: "🏢 پاسخ‌گویی هوشمند و کنترل‌شده از طریق اتصال رسمی Telegram Business.",
   }[selected];
   return [
-    "<h1>📚 راهنمای MR_SIAVASH_EL_AI</h1>",
+    "<h1>📚 راهنمای DANIK</h1>",
     "<blockquote>" + intro + "</blockquote>",
     "<h2>" + heading + "</h2>",
     ...(content[selected] || content.start),
@@ -250,7 +250,7 @@ export function buildProfileRichHtml(profile, stats, historyEnabled) {
   const userMessages = safeNumber(stats?.user_messages);
   const aiMessages = safeNumber(stats?.assistant_messages);
   const archiveContent = hasStats
-    ? "<table bordered striped><tr><td>✉️ پیام‌های ثبت‌شده شما: </td><td><b>" + userMessages + "</b></td></tr><tr><td>🤖 پاسخ‌های ثبت‌شده EL_AI: </td><td><b>" + aiMessages + "</b></td></tr><tr><td>📦 مجموع رکوردها</td><td><b>" + count + "</b></td></tr></table>"
+    ? "<table bordered striped><tr><td>✉️ پیام‌های ثبت‌شده شما: </td><td><b>" + userMessages + "</b></td></tr><tr><td>🤖 پاسخ‌های ثبت‌شده DANIK: </td><td><b>" + aiMessages + "</b></td></tr><tr><td>📦 مجموع رکوردها</td><td><b>" + count + "</b></td></tr></table>"
     : historyEnabled
       ? "<blockquote>⚠️ تاریخچه فعال است، اما آمار در حال حاضر قابل دریافت نیست.</blockquote>"
       : "<blockquote>🔒 آرشیو این حساب خاموش است. برای ذخیره پیام‌های بعدی، با انتخاب خودت <code>/history on</code> را ارسال کن.</blockquote>";
@@ -261,10 +261,10 @@ export function buildProfileRichHtml(profile, stats, historyEnabled) {
     "<blockquote>✨ نمای کلی حساب تلگرام متصل به دستیار</blockquote>",
     "<h2>🪪 اطلاعات حساب</h2>",
     "<table bordered striped><tr><td>نام نمایشی</td><td><b>" + name + "</b></td></tr><tr><td>نام کاربری</td><td>" + username + "</td></tr><tr><td>شناسه عددی خودت:</td><td><code>" + userId + "</code></td></tr><tr><td>زبان تلگرام</td><td>" + language + "</td></tr><tr><td>تاریخ ساخت حساب: </td><td>از Bot API قابل دریافت نیست</td></tr></table>",
-    "<h2>📊 فعالیت در EL_AI</h2>",
+    "<h2>📊 فعالیت در DANIK</h2>",
     archiveContent,
     "<details><summary>🕒 جزئیات زمان‌بندی</summary><p>🌱 اولین رکورد: " + first + "</p><p>🕘 آخرین رکورد: " + last + "</p></details>",
-    "<footer>" + (historyEnabled ? "🟢 تاریخچه شخصی فعال است" : "⚪️ تاریخچه شخصی خاموش است") + " · این گزارش فقط پیام‌های گفت‌وگوی همین حساب با EL_AI و اطلاعات قابل مشاهده همین حساب را نشان می‌دهد.</footer>",
+    "<footer>" + (historyEnabled ? "🟢 تاریخچه شخصی فعال است" : "⚪️ تاریخچه شخصی خاموش است") + " · این گزارش فقط پیام‌های گفت‌وگوی همین حساب با DANIK و اطلاعات قابل مشاهده همین حساب را نشان می‌دهد.</footer>",
   ].join("");
 }
 
@@ -279,7 +279,7 @@ export function buildStatsRichHtml(stats, historyEnabled = true) {
     : "<blockquote>🔒 آرشیو شخصی خاموش است؛ این گزارش ممکن است خالی باشد. برای ذخیره پیام‌های بعدی، <code>/history on</code> را بفرست.</blockquote>";
   return [
     "<h1>📊 گزارش فعالیت</h1>",
-    "<p>نمای کلی گفت‌وگوی شخصی شما با <b>MR_SIAVASH_EL_AI</b></p>",
+    "<p>نمای کلی گفت‌وگوی شخصی شما با <b>DANIK</b></p>",
     status,
     "<h2>📈 خلاصه آماری</h2>",
     "<table bordered striped><tr><td>💬 مجموع پیام‌ها</td><td><b>" + total + "</b></td></tr><tr><td>👤 پیام‌های شما</td><td><b>" + user + "</b></td></tr><tr><td>🤖 پاسخ‌های دستیار</td><td><b>" + assistant + "</b></td></tr></table>",
@@ -291,7 +291,7 @@ export function buildStatsRichHtml(stats, historyEnabled = true) {
 export function buildSearchRichHtml(query, matches) {
   const rows = (Array.isArray(matches) ? matches : []).slice(0, 6);
   const body = rows.length
-    ? rows.map((item, index) => "<details><summary>🔎 نتیجه " + (index + 1) + " · " + escapeTelegramRichHtml(item.role === "user" ? "پیام شما" : "پاسخ EL_AI") + "</summary><p>" + escapeTelegramRichHtml(item.excerpt) + "</p><footer>🕒 " + escapeTelegramRichHtml(item.timestamp) + "</footer></details>").join("")
+    ? rows.map((item, index) => "<details><summary>🔎 نتیجه " + (index + 1) + " · " + escapeTelegramRichHtml(item.role === "user" ? "پیام شما" : "پاسخ DANIK") + "</summary><p>" + escapeTelegramRichHtml(item.excerpt) + "</p><footer>🕒 " + escapeTelegramRichHtml(item.timestamp) + "</footer></details>").join("")
     : "<blockquote>📭 نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کن یا ابتدا فعال‌بودن آرشیو شخصی را بررسی کن.</blockquote>";
   return [
     "<h1>🔎 جست‌وجوی آرشیو</h1>",
