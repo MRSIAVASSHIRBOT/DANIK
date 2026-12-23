@@ -1367,7 +1367,7 @@ test("dashboard registers public Telegram commands and owner-only commands at na
   });
   assert.equal(publicCalls.some((call) => call.method === "setChatMenuButton"), false,
     "public chats must not receive the owner-only Mini App entry");
-  assert.ok(ownerRegistrations[1].params.commands.length < 30, "the owner menu should stay focused rather than expose the entire catalogue");
+  assert.ok(ownerRegistrations[1].params.commands.length <= 22, "the owner menu should stay focused rather than expose the entire catalogue");
   assert.deepEqual(publicRegistration[0].params.commands.map(item => item.command), [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website", "fun",
   ]);
@@ -1375,8 +1375,7 @@ test("dashboard registers public Telegram commands and owner-only commands at na
   assert.deepEqual(ownerCommandNames, [
     "start", "menu", "guide", "help", "history", "search", "stop", "status", "website", "fun",
     "task", "tasks", "done", "memory", "memories", "forget",
-    "remind", "reminders", "cancelremind", "model", "persona",
-    "research", "calc", "poll", "post", "biz", "bizpause",
+    "remind", "reminders", "cancelremind", "post", "biz", "bizpause",
   ]);
   for (const command of ["pairinfo", "pair", "hub", "tools", "agents", "agent", "note", "notes", "devices", "deviceopen", "devicestatus", "intent", "translate", "summarize", "tools_local", "textstats", "jsoncheck", "quiz", "self", "bizassist", "bizquick", "bizstatus", "bizreadmode", "bizafk", "bizbio", "bizname", "bizautonomy", "bizstyle", "bizcontacts", "bizreport", "bizcontact", "bizforget", "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker", "queue", "winstatus", "wintasks", "winprocesses", "interact", "number", "sticker", "gpinfo", "uchk", "namechk", "botsettings", "botinvite"]) {
     assert.equal(ownerCommandNames.includes(command), false, "secondary command should remain available in the full directory, not the everyday Telegram menu: /" + command);
