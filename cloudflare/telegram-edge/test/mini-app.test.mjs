@@ -131,7 +131,10 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   const response = await worker.fetch(new Request("https://example.test/app"), createEnv());
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /MR_SIAVASH_EL_AI/);
+  assert.match(html, /DANIK/);
+  assert.match(html, /data-theme/);
+  assert.match(html, /color-scheme:light dark/);
+  assert.doesNotMatch(html, /MR_SIAVASH_EL_AI|\bHUB\b|EL_AI/);
   assert.match(html, /telegram-web-app\.js/);
   assert.match(html, /فرمان‌های ربات/);
   assert.match(html, /command-search/);

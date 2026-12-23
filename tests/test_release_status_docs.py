@@ -3,17 +3,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_readme_records_the_active_production_worker_v82():
+def test_readme_marks_previous_production_readback_as_historical():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "current `main` is `7837ffda89dfd0f0d8961817cabd45129264318c`" in readme
-    assert "Worker version 82" in readme
-    assert "52462bc0-3099-48d5-81e3-6c6b10ec3b6a" in readme
-    assert "4a7ea621-7d1d-4185-9c81-c3bc3b62620f" in readme
-    assert "serving 100% of traffic" in readme
-    assert "production D1 file-bridge schema preflight" in readme
-    assert "48974755481" in readme
-    assert "No D1 migration was applied" in readme
-    assert "owner-side OpenMontage import/export" in readme
+    assert "previous README recorded a Cloudflare production read-back dated **2026-12-12**" in readme
+    assert "Worker version 82 was receiving 100% of traffic" in readme
+    assert "The repository has changed since that checkpoint." in readme
+    assert "historical release evidence, not proof that the current main commit is deployed" in readme
+    assert "Do not assume the current webhook, Mini App menu button, Business account, Hub pairing or bridge consumer is live without a fresh read-back." in readme
+    assert "A green GitHub Actions run does not prove an end-to-end Telegram round trip." in readme
 
 
 def test_phase_audit_records_worker_v82_deployment_and_owner_acceptance_gates():

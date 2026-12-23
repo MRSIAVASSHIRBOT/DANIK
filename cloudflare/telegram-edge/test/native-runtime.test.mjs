@@ -474,10 +474,11 @@ test("public and owner dashboard widgets fit Telegram limits and keep private sh
     assert.doesNotMatch(html, /fetch\s*\(|XMLHttpRequest|WebSocket/i);
     assert.match(html, /TelegramWidget\.request/);
     assert.match(html, /typeof TelegramWidget/);
-    assert.match(html, /MR_SIAVASH_EL_AI/);
+    assert.match(html, /DANIK/);
+    assert.doesNotMatch(html, /MR_SIAVASH_EL_AI|\bHUB\b|EL_AI/);
     assert.match(html, /data-action="privacy"/);
     assert.match(html, /data-action="help"/);
-    assert.match(html, /از همین گفت‌وگو شروع کن/);
+    assert.match(html, /درخواستت را مستقیم بنویس/);
     assert.match(html, /پیام عادی بفرست/);
     assert.doesNotMatch(html, /data-action="stats"|data-action="tools"|data-action="telegram"/);
     assert.match(html, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
@@ -497,7 +498,8 @@ test("public and owner dashboard widgets fit Telegram limits and keep private sh
   assert.match(ownerFallback, /📌 کارهای شخصی تلگرام/);
   assert.match(ownerFallback, /<code>\/task<\/code>/);
   assert.match(ownerFallback, /<code>\/biz<\/code>/);
-  assert.match(ownerFallback, /با حافظه و وظایف مشترک HUB همگام نیست/);
+  assert.match(ownerFallback, /در فضای شخصی DANIK ذخیره می‌شوند/);
+  assert.doesNotMatch(ownerFallback, /\bHUB\b|MR_SIAVASH_EL_AI|EL_AI/);
 });
 
 test("Persian guide pages explain public and owner commands without exposing private help", () => {
@@ -1281,7 +1283,7 @@ test("owner and public fallback dashboards have role-specific inline navigation"
   assert.equal(ownerCallbacks.includes("elai:business"), true);
   assert.equal(ownerSent[0].parseMode, undefined);
   assert.match(ownerSent[0].text, /📌 کارهای شخصی تلگرام/);
-  assert.match(ownerSent[0].text, /با حافظه و وظایف مشترک HUB همگام نیست/);
+  assert.match(ownerSent[0].text, /در فضای شخصی DANIK ذخیره می‌شوند/);
 
   const publicSent = [];
   const publicResult = await handleNativeTelegramUpdate(environment(), {
@@ -1487,6 +1489,9 @@ test("processes an owner message with AI and persists only ciphertext", async ()
   assert.equal(db.messages.length, 2);
   assert.ok(db.messages.every((item) => !item.payload_ciphertext.includes("سلام")));
   assert.equal(modelInput.messages.at(-1).content, "سلام، خودت را معرفی کن");
+  assert.match(modelInput.messages[0].content, /You are DANIK/);
+  assert.match(modelInput.messages[0].content, /no browser, file, repository, device, or external-action tools/);
+  assert.match(modelInput.messages[0].content, /Persian/);
 });
 
 test("public private-chat users receive AI replies without reading or storing conversation history", async () => {
