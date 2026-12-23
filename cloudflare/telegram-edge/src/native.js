@@ -2141,7 +2141,7 @@ async function handleNativeWidgetQuery(env, update, deps = {}) {
             "/task عنوان — ثبت وظیفه · /tasks — مشاهده · /done ID — تکمیل",
             "/memory متن — ذخیره یادداشت · /memories — مشاهده · /forget ID — حذف",
             "/remind ISO-8601 | متن — ساخت یادآوری · /reminders — مشاهده · /cancelremind ID — لغو",
-            "این داده‌ها در فضای خصوصی DANIK ذخیره می‌شوند و از داده‌های اتصال‌های محلی جدا هستند.",
+            "این داده‌ها در فضای خصوصی DANIK ذخیره می‌شوند و با حافظه و وظایف سرویس محلی SIA همگام نیستند.",
           ],
         };
       }
