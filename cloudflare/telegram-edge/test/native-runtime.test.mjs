@@ -480,6 +480,7 @@ test("public and owner dashboard widgets fit Telegram limits and keep private sh
     assert.match(html, /data-action="help"/);
     assert.match(html, /درخواستت را مستقیم بنویس/);
     assert.match(html, /پیام عادی بفرست/);
+    assert.equal(html.includes("دکمهٔ «فضای شخصی» کنار کادر پیام را باز کن"), isOwner);
     assert.doesNotMatch(html, /data-action="stats"|data-action="tools"|data-action="telegram"/);
     assert.match(html, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
     assert.match(html, /prefers-reduced-motion/);
