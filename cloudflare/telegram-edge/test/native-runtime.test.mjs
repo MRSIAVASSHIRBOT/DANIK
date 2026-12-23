@@ -511,11 +511,15 @@ test("Persian guide pages explain public and owner commands without exposing pri
   const ownerBusiness = buildGuideRichHtml("business", true);
   const blockedOwnerPage = buildGuideRichHtml("work", false);
   const blockedBusinessPage = buildGuideRichHtml("business", false);
+  assert.match(start, /راهنمای DANIK/);
+  assert.doesNotMatch(start, /MR_SIAVASH_EL_AI|EL_AI|\\bHUB\\b/);
   assert.match(start, /شروع در سه قدم/);
   assert.match(start, /🚀 از این صفحه شروع کن/);
   assert.match(publicGuide, /🌍 فرمان‌هایی که برای استفاده عمومی/);
   assert.match(privacy, /🛡️ انتخاب‌های ذخیره‌سازی/);
   assert.match(ownerWork, /📌 مدیریت وظایف/);
+  assert.match(ownerWork, /سرویس محلی SIA/);
+  assert.doesNotMatch(ownerWork, /MR_SIAVASH_EL_AI|EL_AI|EL_AGENT|\\bHUB\\b/);
   assert.match(publicGuide, /\/gpinfo @group/);
   assert.match(publicGuide, /\/number/);
   assert.doesNotMatch(publicGuide, /\/task عنوان/);
@@ -552,9 +556,16 @@ test("Rich profile and stats renderers use native tables and expandable details"
   assert.match(profile, /<table bordered striped>/);
   assert.match(profile, /<details>/);
   assert.match(profile, /Guest/);
+  assert.match(profile, /DANIK/);
+  assert.doesNotMatch(profile, /MR_SIAVASH_EL_AI|EL_AI/);
   assert.match(stats, /<table bordered striped>/);
   assert.match(stats, /<details>/);
   assert.match(stats, /12/);
+  assert.match(stats, /DANIK/);
+  assert.doesNotMatch(stats, /MR_SIAVASH_EL_AI|EL_AI/);
+  const search = buildSearchRichHtml("سلام", [{ role: "assistant", excerpt: "درود", timestamp: "2026-12-24" }]);
+  assert.match(search, /پاسخ DANIK/);
+  assert.doesNotMatch(search, /EL_AI|MR_SIAVASH_EL_AI/);
 });
 
 test("/model lists only configured models and persists an owner-selected model", async () => {
@@ -967,8 +978,8 @@ test("owner /me shows only the current sender profile and this bot's stored conv
   assert.match(sent[0], /@MR_SIAVASH_IR_BOT/);
   assert.match(sent[0], /شناسه عددی خودت/);
   assert.match(sent[0], /پیام‌های ثبت‌شده شما: 1/);
-  assert.match(sent[0], /پاسخ‌های ثبت‌شده EL_AI: 1/);
-  assert.match(sent[0], /فقط پیام‌های گفت‌وگوی همین حساب با EL_AI/);
+  assert.match(sent[0], /پاسخ‌های ثبت‌شده DANIK: 1/);
+  assert.match(sent[0], /فقط پیام‌های گفت‌وگوی همین حساب با DANIK/);
   assert.doesNotMatch(sent[0], /not-readable/);
   assert.match(sent[0], /تاریخ ساخت حساب: از Bot API قابل دریافت نیست/);
 });
