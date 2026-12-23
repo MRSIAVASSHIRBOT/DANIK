@@ -111,11 +111,8 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
 .secondary:hover{border-color:var(--accent);color:var(--accent-strong)}
 .danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
-.reminder-form{grid-template-columns:minmax(0,1fr) minmax(180px,.7fr) auto}
-.reminder-form label{grid-column:1/-1}
-.reminder-form #reminder-content{grid-column:1}
-.reminder-form #reminder-date{grid-column:2}
-.reminder-form button{grid-column:3;grid-row:3}
+.reminder-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.reminder-form button{align-self:flex-start}
 .command-toolbar{display:grid;gap:10px;margin-bottom:13px}
 .command-toolbar input{width:100%;border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:12px;padding:12px;min-height:44px}
 .command-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -138,7 +135,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
-@media(max-width:620px){.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}.reminder-form{grid-template-columns:1fr}.reminder-form #reminder-content,.reminder-form #reminder-date{grid-column:1}.reminder-form button{grid-column:1;grid-row:auto}}
+@media(max-width:620px){.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
 @media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -147,7 +144,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 <main class="app-shell">
 <header class="topbar">
   <div class="brand"><div class="brand-mark" aria-hidden="true"><span>D</span></div><div class="brand-copy"><strong>DANIK</strong><small>فضای شخصی و مدیریت روزمره</small></div></div>
-  <div class="topbar-meta"><span class="status" id="connection" role="status">در حال اتصال</span><button class="topbar-action" id="close-mini-app" type="button"><span aria-hidden="true">↙</span><span>بازگشت به گفت‌وگو</span></button></div>
+  <div class="topbar-meta"><span class="status" id="connection" role="status">در حال اتصال</span><button class="topbar-action" id="refresh-workspace" type="button"><span aria-hidden="true">↻</span><span>تازه‌سازی</span></button><button class="topbar-action" id="close-mini-app" type="button"><span aria-hidden="true">↙</span><span>بازگشت به گفت‌وگو</span></button></div>
 </header>
 <section class="hero">
   <div class="hero-content">
@@ -167,12 +164,12 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
   <aside class="sidebar">
     <div class="sidebar-heading">فضای کاری</div>
     <nav role="tablist" aria-label="بخش‌های برنامه">
-      <button type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>نمای کلی</span></button>
-      <button type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks"><span class="nav-icon" aria-hidden="true">✓</span><span>کارها</span></button>
-      <button type="button" role="tab" data-tab="memories" aria-controls="panel-memories"><span class="nav-icon" aria-hidden="true">▤</span><span>یادداشت‌ها</span></button>
-      <button type="button" role="tab" data-tab="reminders" aria-controls="panel-reminders"><span class="nav-icon" aria-hidden="true">◷</span><span>یادآورها</span></button>
-      <button type="button" role="tab" data-tab="commands" aria-controls="panel-commands"><span class="nav-icon" aria-hidden="true">⌘</span><span>فرمان‌ها</span></button>
-      <button type="button" role="tab" data-tab="fraso" aria-controls="panel-fraso"><span class="nav-icon" aria-hidden="true">✦</span><span>استودیوی فراسو</span></button>
+      <button id="tab-overview" type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0"><span class="nav-icon" aria-hidden="true">⌂</span><span>نمای کلی</span></button>
+      <button id="tab-tasks" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✓</span><span>کارها</span></button>
+      <button id="tab-memories" type="button" role="tab" data-tab="memories" aria-controls="panel-memories" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">▤</span><span>یادداشت‌ها</span></button>
+      <button id="tab-reminders" type="button" role="tab" data-tab="reminders" aria-controls="panel-reminders" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">◷</span><span>یادآورها</span></button>
+      <button id="tab-commands" type="button" role="tab" data-tab="commands" aria-controls="panel-commands" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">⌘</span><span>فرمان‌ها</span></button>
+      <button id="tab-fraso" type="button" role="tab" data-tab="fraso" aria-controls="panel-fraso" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✦</span><span>استودیوی فراسو</span></button>
     </nav>
     <div class="sidebar-footer"><span class="shield" aria-hidden="true">◈</span><span>این فضا فقط برای حساب مالک در دسترس است. داده‌های شخصی پیش از ذخیره‌سازی رمزگذاری می‌شوند.</span></div>
   </aside>
@@ -232,7 +229,7 @@ var connection=document.getElementById("connection");
 function syncTheme(){var scheme=tg&&tg.colorScheme==="dark"?"dark":"light";document.documentElement.dataset.theme=scheme;var meta=document.querySelector("meta[name=theme-color]");if(meta)meta.setAttribute("content",scheme==="dark"?"#0d191d":"#f3f8f7")}
 if(tg&&typeof tg.onEvent==="function")tg.onEvent("themeChanged",syncTheme);syncTheme();
 function showToast(message){var node=document.getElementById("toast");node.textContent=message;node.style.display="block";if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(function(){node.style.display="none"},3200)}
-function showPanel(name){panels.forEach(function(key){document.getElementById("panel-"+key).classList.toggle("active",key===name)});document.querySelectorAll("nav button[data-tab]").forEach(function(button){if(button.dataset.tab===name)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});if(tg&&tg.BackButton&&typeof tg.BackButton.hide==="function")tg.BackButton.hide()}
+function showPanel(name){panels.forEach(function(key){document.getElementById("panel-"+key).classList.toggle("active",key===name)});document.querySelectorAll("nav button[data-tab]").forEach(function(button){var selected=button.dataset.tab===name;button.setAttribute("aria-selected",selected?"true":"false");button.tabIndex=selected?0:-1});if(tg&&tg.BackButton&&typeof tg.BackButton.hide==="function")tg.BackButton.hide()}
 function element(tag,className,text){var node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node}
 function makeEmpty(text){return element("div","empty",text)}
 function localDate(seconds){if(!Number.isFinite(Number(seconds)))return "زمان نامشخص";return new Date(Number(seconds)*1000).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"})}
@@ -249,6 +246,8 @@ function render(){document.getElementById("task-count").textContent=String(state
 async function refresh(){var data=await api("/mini-app/api/dashboard","GET");state.tasks=data.tasks||[];state.memories=data.memories||[];state.reminders=data.reminders||[];render();connection.textContent="متصل به DANIK";connection.style.color="var(--ok)";refreshBridgeHealth().catch(function(){state.bridgeHealth=null;renderBridgeHealth()})}
 function setDateMinimum(){var value=new Date(Date.now()+60000);value.setMinutes(value.getMinutes()-value.getTimezoneOffset());document.getElementById("reminder-date").min=value.toISOString().slice(0,16)}
 document.querySelector("nav").addEventListener("click",function(event){var button=event.target.closest("button[data-tab]");if(!button)return;showPanel(button.dataset.tab);if(button.dataset.tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد. اتصال را بررسی کن.")})});
+document.querySelector("nav[role=tablist]").addEventListener("keydown",function(event){var current=event.target.closest("button[data-tab]");if(!current)return;var index=panels.indexOf(current.dataset.tab);var next=index;if(event.key==="ArrowRight")next=(index+1)%panels.length;else if(event.key==="ArrowLeft")next=(index+panels.length-1)%panels.length;else if(event.key==="Home")next=0;else if(event.key==="End")next=panels.length-1;else return;event.preventDefault();var target=document.getElementById("tab-"+panels[next]);target.focus();showPanel(panels[next]);if(panels[next]==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")})});
+document.getElementById("refresh-workspace").addEventListener("click",async function(){var button=this;button.disabled=true;try{await refresh();if(state.commandsLoaded)await refreshCommands();showToast("اطلاعات به‌روز شد.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("به‌روزرسانی انجام نشد؛ اتصال را بررسی کن.")}finally{button.disabled=false}});
 document.querySelectorAll("[data-open-tab]").forEach(function(button){button.addEventListener("click",function(){var name=button.getAttribute("data-open-tab");showPanel(name);if(name==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")});if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")})});
 document.getElementById("command-search").addEventListener("input",renderCommands);
 document.getElementById("fraso-text").addEventListener("input",function(){document.getElementById("fraso-character-count").textContent=String(this.value.length)+" / ۳۸۰۰"});
