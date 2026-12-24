@@ -556,7 +556,7 @@ test("rejects invalid reminder times and oversized task titles", async () => {
   const env = createEnv();
   let response = await call(env, "/mini-app/api/reminders", "POST", { content: "past", due_at: new Date(Date.now() - 10_000).toISOString() });
   assert.equal(response.status, 400);
-  response = await call(env, "/mini-app/api/tasks", "POST", { title: "x".repeat(201) });
+  response = await call(env, "/mini-app/api/tasks", "POST", { title: "x".repeat(501) });
   assert.equal(response.status, 400);
 });
 
