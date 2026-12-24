@@ -4900,86 +4900,17 @@ export async function getFrasoPostDraftStatus(env, postId) {
 }
 
 
-const CHATGPT_PUBLISH_QUEUE_BATCH_SIZE = 5;
-
-function decodeChatGPTPublishBase64Url(value, maximumLength) {
-  if (
-    typeof value !== "string" ||
-    !value ||
-    value.length > maximumLength ||
-    !/^[A-Za-z0-9_-]+$/.test(value)
-  ) {
-    throw new Error("chatgpt_publish_encoding_invalid");
-  }
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
-  const binary = atob(padded);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-async function decryptChatGPTPublishEnvelope(row, env) {
-  const encodedPrivateKey = env?.CHATGPT_PUBLISH_PRIVATE_JWK;
-  if (typeof encodedPrivateKey !== "string" || encodedPrivateKey.length > 6000) {
-    throw new Error("chatgpt_publish_key_unavailable");
-  }
-
-  let privateJwk;
-  try {
-    privateJwk = JSON.parse(encodedPrivateKey);
-  } catch {
-    throw new Error("chatgpt_publish_key_invalid");
-  }
-  if (!privateJwk || privateJwk.kty !== "RSA" || !privateJwk.d) {
-    throw new Error("chatgpt_publish_key_invalid");
-  }
-
-  const wrappedKey = decodeChatGPTPublishBase64Url(row?.wrapped_key, 1024);
-  const iv = decodeChatGPTPublishBase64Url(row?.iv, 24);
-  const ciphertext = decodeChatGPTPublishBase64Url(row?.ciphertext, 26000);
-  if (wrappedKey.length < 256 || wrappedKey.length > 512 || iv.length !== 12 || ciphertext.length < 16 || ciphertext.length > 20000) {
-    throw new Error("chatgpt_publish_payload_invalid");
-  }
-
-  const rsaKey = await crypto.subtle.importKey(
-    "jwk",
-    privateJwk,
-    { name: "RSA-OAEP", hash: "SHA-256" },
-    false,
-    ["decrypt"],
-  );
-  const rawAesKey = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, rsaKey, wrappedKey);
-  if (rawAesKey.byteLength !== 32) throw new Error("chatgpt_publish_aes_key_invalid");
-
-  const aesKey = await crypto.subtle.importKey("raw", rawAesKey, { name: "AES-GCM" }, false, ["decrypt"]);
-  const cleartext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, tagLength: 128 },
-    aesKey,
-    ciphertext,
-  );
-  const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(cleartext));
-  if (
-    !payload ||
-    Object.keys(payload).sort().join(",") !== "mode,text,version" ||
-    payload.version !== 1 ||
-    !["publish", "dry_run"].includes(payload.mode) ||
-    typeof payload.text !== "string" ||
-    !payload.text.trim() ||
-    payload.text.length > 3800
-  ) {
-    throw new Error("chatgpt_publish_payload_invalid");
-  }
-  return payload;
-}
+const CHATGPT_PUBLISH_QUEUE_BATCH_SIZE = 3;
 
 async function finishChatGPTPublishQueueItem(db, requestId, status, resultCode, messageId, nowSeconds) {
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = ?, result_code = ?, telegram_message_id = ?, updated_at = ? WHERE request_id = ? AND status = 'processing'",
+    "UPDATE native_chatgpt_publish_queue SET status = ?, result_code = ?, telegram_message_id = ?, payload_text = NULL, updated_at = ? WHERE request_id = ? AND status = 'processing'",
   ).bind(status, resultCode, messageId, nowSeconds, requestId).run();
 }
 
 export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps = {}) {
   const db = env?.NATIVE_DB;
-  if (!db || typeof db.prepare !== "function" || typeof env?.CHATGPT_PUBLISH_PRIVATE_JWK !== "string") {
+  if (!db || typeof db.prepare !== "function" || !env?.QUEUE_ENCRYPTION_KEY) {
     return { status: "not_configured", processed: 0, results: [] };
   }
 
@@ -4988,34 +4919,38 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     "DELETE FROM native_chatgpt_publish_queue WHERE status IN ('sent', 'dry_run_ok', 'delivery_unknown', 'failed', 'expired') AND updated_at < ?",
   ).bind(nowSeconds - 30 * 24 * 60 * 60).run();
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = 'expired', result_code = 'request_expired', updated_at = ? WHERE status = 'pending' AND expires_at <= ?",
+    "UPDATE native_chatgpt_publish_queue SET status = 'expired', result_code = 'request_expired', payload_text = NULL, updated_at = ? WHERE status = 'pending' AND expires_at <= ?",
   ).bind(nowSeconds, nowSeconds).run();
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = 'delivery_unknown', result_code = 'worker_interrupted', updated_at = ? WHERE status = 'processing' AND updated_at < ?",
+    "UPDATE native_chatgpt_publish_queue SET status = 'delivery_unknown', result_code = 'worker_interrupted', payload_text = NULL, updated_at = ? WHERE status = 'processing' AND updated_at < ?",
   ).bind(nowSeconds, nowSeconds - 120).run();
 
   const due = await db.prepare(
-    "SELECT request_id, wrapped_key, iv, ciphertext, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
+    "SELECT request_id, mode, payload_text, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
   ).bind(nowSeconds, CHATGPT_PUBLISH_QUEUE_BATCH_SIZE).all();
   const rows = Array.isArray(due?.results) ? due.results : [];
   const results = [];
 
   for (const row of rows) {
+    const postText = typeof row.payload_text === "string" ? row.payload_text : "";
+    if (!postText.trim() || postText.length > FRASO_POST_MAX_CHARS || !["publish", "dry_run"].includes(row.mode)) {
+      // Invalid data is consumed without reaching Telegram.
+      const claim = await db.prepare(
+        "UPDATE native_chatgpt_publish_queue SET status = 'processing', updated_at = ? WHERE request_id = ? AND status = 'pending' AND expires_at > ?",
+      ).bind(nowSeconds, row.request_id, nowSeconds).run();
+      if (Number(claim?.meta?.changes || 0) === 1) {
+        await finishChatGPTPublishQueueItem(db, row.request_id, "failed", "invalid_payload", null, nowSeconds);
+        results.push({ requestId: row.request_id, status: "failed" });
+      }
+      continue;
+    }
+
     const claim = await db.prepare(
       "UPDATE native_chatgpt_publish_queue SET status = 'processing', updated_at = ? WHERE request_id = ? AND status = 'pending' AND expires_at > ?",
     ).bind(nowSeconds, row.request_id, nowSeconds).run();
     if (Number(claim?.meta?.changes || 0) !== 1) continue;
 
-    let envelope;
-    try {
-      envelope = await decryptChatGPTPublishEnvelope(row, env);
-    } catch {
-      await finishChatGPTPublishQueueItem(db, row.request_id, "failed", "invalid_envelope", null, nowSeconds);
-      results.push({ requestId: row.request_id, status: "failed" });
-      continue;
-    }
-
-    if (envelope.mode === "dry_run") {
+    if (row.mode === "dry_run") {
       await finishChatGPTPublishQueueItem(db, row.request_id, "dry_run_ok", "dry_run_validated", null, nowSeconds);
       results.push({ requestId: row.request_id, status: "dry_run_ok" });
       continue;
@@ -5024,7 +4959,7 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     try {
       const publisher = typeof deps.publish === "function" ? deps.publish : createFrasoPostDraftFromBridge;
       const publisherDeps = deps.publishDeps && typeof deps.publishDeps === "object" ? deps.publishDeps : deps;
-      const published = await publisher(env, envelope.text, publisherDeps);
+      const published = await publisher(env, postText, publisherDeps);
       const rawMessageId = Number(published?.messageId);
       const messageId = Number.isSafeInteger(rawMessageId) && rawMessageId > 0 ? rawMessageId : null;
 
