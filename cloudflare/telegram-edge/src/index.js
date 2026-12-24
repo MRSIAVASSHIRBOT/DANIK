@@ -1767,7 +1767,7 @@ async function handleExternalFrasoBridge(request, env, url) {
     try {
       const result = await createFrasoPostDraftFromBridge(env, parsed.value.text);
       if (result.status === "post_published") {
-        return json({ ok: true, status: result.status, message_id: result.messageId }, 200);
+        return json({ ok: true, status: result.status, post_id: result.postId, message_id: result.messageId }, 200);
       }
       const statusCode = result.status === "invalid_post" ? 400
         : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
