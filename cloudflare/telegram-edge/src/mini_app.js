@@ -114,7 +114,28 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
 .reminder-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
 .reminder-form button{align-self:flex-start}
-.command-toolbar{display:grid;gap:10px;margin-bottom:13px}
+
+.task-form{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
+.task-field{display:grid;gap:6px;min-width:0}
+.task-field label{font-size:10px;color:var(--muted);font-weight:750}
+.task-field input,.task-field select,.task-toolbar input,.task-toolbar select{width:100%;min-width:0;min-height:43px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.task-field input:focus,.task-field select:focus,.task-toolbar input:focus,.task-toolbar select:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 25%,transparent);outline-offset:1px}
+.task-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.task-form-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.task-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px;margin:0 0 12px}
+.task-summary{grid-column:1/-1;color:var(--muted);font-size:10px;padding:0 2px}
+.task-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.task-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.task-pill{display:inline-flex;align-items:center;min-height:23px;border:1px solid var(--line);border-radius:999px;padding:3px 8px;color:var(--muted);background:var(--surface);font-size:9px;font-weight:750}
+.task-pill.high{border-color:color-mix(in srgb,var(--danger) 38%,var(--line));color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
+.task-pill.low{color:var(--muted)}
+.task-pill.done{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));color:var(--ok)}
+.task-due{font-size:10px;color:var(--muted);margin-top:7px}
+.task-due.overdue{color:var(--danger);font-weight:800}
+.task-card-title{margin-top:8px}
+.task-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.task-card-actions .secondary{min-height:34px;padding:7px 10px}
+\n.command-toolbar{display:grid;gap:10px;margin-bottom:13px}
 .command-toolbar input{width:100%;border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:12px;padding:12px;min-height:44px}
 .command-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .command-card{min-width:0;border:1px solid var(--line);background:var(--surface-soft);border-radius:15px;padding:13px;transition:border-color .15s,transform .15s}
@@ -159,7 +180,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
-@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
+@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.task-fields{grid-template-columns:1fr}.task-toolbar{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
 @media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -210,9 +231,22 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
         </aside>
       </div>
     </section>
-    <section class="panel" id="panel-tasks" role="tabpanel" aria-label="کارهای شخصی">
-      <div class="panel-head"><div><span class="panel-kicker">TASKS</span><h2>کارهای شخصی</h2><p>کار را ثبت کن؛ بعد از انجام، وضعیتش را به‌سادگی تکمیل کن.</p></div></div>
-      <form class="entry-form" id="task-form"><label for="task-title">عنوان کار</label><input id="task-title" name="title" maxlength="200" required placeholder="مثلاً مرور مبانی پایتون"><button class="primary" type="submit">＋ ثبت کار</button></form>
+    <section class="panel" id="panel-tasks" role="tabpanel" aria-label="مدیریت کارهای شخصی">
+      <div class="panel-head"><div><span class="panel-kicker">TASK PLANNER</span><h2>مدیریت کارها</h2><p>کارها را دسته‌بندی و اولویت‌بندی کن، برایشان موعد بگذار و پیشرفت را پیگیری کن.</p></div><span class="panel-badge" id="task-open-badge">— کار باز</span></div>
+      <form class="entry-form task-form" id="task-form">
+        <div class="task-field task-field-wide"><label for="task-title">عنوان کار</label><input id="task-title" name="title" maxlength="500" required placeholder="مثلاً تکمیل تمرین‌های پایتون"></div>
+        <div class="task-fields">
+          <div class="task-field"><label for="task-priority">اولویت</label><select id="task-priority" name="priority"><option value="normal">معمولی</option><option value="high">مهم</option><option value="low">کم‌اهمیت</option></select></div>
+          <div class="task-field"><label for="task-category">دسته‌بندی</label><select id="task-category" name="category"><option value="study">درس و یادگیری</option><option value="project">پروژه</option><option value="work">کار</option><option value="personal">شخصی</option><option value="other">متفرقه</option></select></div>
+          <div class="task-field"><label for="task-due">موعد انجام · اختیاری</label><input id="task-due" name="due_at" type="datetime-local"></div>
+        </div>
+        <div class="task-form-actions"><button class="primary" id="task-form-submit" type="submit">＋ ثبت کار</button><button class="secondary" id="task-cancel-edit" type="button" hidden>لغو ویرایش</button></div>
+      </form>
+      <div class="task-toolbar">
+        <input id="task-search" type="search" maxlength="100" placeholder="جست‌وجو در عنوان کارها…" aria-label="جست‌وجوی کارها">
+        <select id="task-filter" aria-label="فیلتر وضعیت کارها"><option value="open">کارهای باز</option><option value="all">همهٔ کارها</option><option value="overdue">عقب‌افتاده</option><option value="done">تکمیل‌شده</option></select>
+        <span class="task-summary" id="task-summary">در حال دریافت کارها…</span>
+      </div>
       <div class="items" id="task-list"><div class="empty">هنوز کاری ثبت نشده است.</div></div>
     </section>
     <section class="panel" id="panel-memories" role="tabpanel" aria-label="یادداشت‌های شخصی">
@@ -322,7 +356,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 "use strict";
 var tg=window.Telegram&&window.Telegram.WebApp;
 var initData=tg&&typeof tg.initData==="string"?tg.initData:"";
-var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false};
+var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false,editingTaskId:null};
 var panels=["overview","tasks","memories","reminders","assistant","tools","commands","fraso"];
 var toastTimer=null;
 var connection=document.getElementById("connection");
@@ -335,7 +369,46 @@ function element(tag,className,text){var node=document.createElement(tag);if(cla
 function makeEmpty(text){return element("div","empty",text)}
 function localDate(seconds){if(!Number.isFinite(Number(seconds)))return "زمان نامشخص";return new Date(Number(seconds)*1000).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"})}
 function api(path,method,payload){var headers={"X-Telegram-Init-Data":initData};if(payload!==undefined)headers["content-type"]="application/json";return fetch(path,{method:method||"GET",headers:headers,body:payload===undefined?undefined:JSON.stringify(payload),cache:"no-store"}).then(async function(response){var data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||"request_failed");return data})}
-function renderTasks(){var root=document.getElementById("task-list");root.replaceChildren();if(!state.tasks.length){root.appendChild(makeEmpty("هنوز کاری ثبت نشده است."));return}state.tasks.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.title));var meta=element("div","item-meta");meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));meta.appendChild(element("span","","باز"));card.appendChild(meta);var actions=element("div","item-actions");var done=element("button","secondary","انجام شد");done.type="button";done.dataset.action="complete-task";done.dataset.id=item.id;actions.appendChild(done);card.appendChild(actions);root.appendChild(card)})}
+function renderTasks(){
+  var root=document.getElementById("task-list");root.replaceChildren();
+  var query=document.getElementById("task-search").value.trim().toLocaleLowerCase();
+  var filter=document.getElementById("task-filter").value;
+  var now=Math.floor(Date.now()/1000);
+  var openCount=state.tasks.filter(function(item){return item.status!=="done"}).length;
+  var overdueCount=state.tasks.filter(function(item){return item.status!=="done"&&item.due_at&&item.due_at<now}).length;
+  document.getElementById("task-open-badge").textContent=openCount+" کار باز";
+  var filtered=state.tasks.filter(function(item){
+    var overdue=item.status!=="done"&&item.due_at&&item.due_at<now;
+    var statusMatch=filter==="all"||(filter==="open"&&item.status!=="done")||(filter==="done"&&item.status==="done")||(filter==="overdue"&&overdue);
+    return statusMatch&&(!query||item.title.toLocaleLowerCase().includes(query));
+  });
+  document.getElementById("task-summary").textContent=filtered.length+" مورد از "+state.tasks.length+" کار · "+openCount+" باز · "+overdueCount+" عقب‌افتاده";
+  if(!filtered.length){root.appendChild(makeEmpty(query?"کاری با این جست‌وجو پیدا نشد.":filter==="overdue"?"کار عقب‌افتاده‌ای نداری.":filter==="done"?"هنوز کاری تکمیل نشده است.": "هنوز کاری ثبت نشده است."));return}
+  filtered.forEach(function(item){
+    var card=element("article","item");var top=element("div","task-card-top");
+    var badges=element("div","task-badges");
+    var priorityLabels={high:"مهم",normal:"معمولی",low:"کم‌اهمیت"};
+    var categoryLabels={study:"درس و یادگیری",project:"پروژه",work:"کار",personal:"شخصی",other:"متفرقه"};
+    var priority=element("span","task-pill "+(item.priority==="high"?"high":item.priority==="low"?"low":""),priorityLabels[item.priority]||"معمولی");
+    var category=element("span","task-pill",categoryLabels[item.category]||"متفرقه");
+    badges.appendChild(priority);badges.appendChild(category);
+    if(item.status==="done")badges.appendChild(element("span","task-pill done","تکمیل‌شده"));
+    top.appendChild(badges);card.appendChild(top);
+    card.appendChild(element("div","item-main task-card-title",item.title));
+    if(item.due_at){
+      var isOverdue=item.status!=="done"&&item.due_at<now;
+      card.appendChild(element("div","task-due"+(isOverdue?" overdue":""),(isOverdue?"موعد گذشته: ":"موعد انجام: ")+localDate(item.due_at)));
+    }
+    var meta=element("div","item-meta");
+    meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));
+    meta.appendChild(element("span","",item.status==="done"?"وضعیت: تکمیل‌شده":"وضعیت: باز"));
+    card.appendChild(meta);
+    var actions=element("div","task-card-actions");
+    var edit=element("button","secondary","ویرایش");edit.type="button";edit.dataset.action="edit-task";edit.dataset.id=item.id;actions.appendChild(edit);
+    var toggle=element("button","secondary",item.status==="done"?"بازگردانی":"انجام شد");toggle.type="button";toggle.dataset.action=item.status==="done"?"reopen-task":"complete-task";toggle.dataset.id=item.id;actions.appendChild(toggle);
+    card.appendChild(actions);root.appendChild(card);
+  });
+}
 function renderMemories(){var root=document.getElementById("memory-list");root.replaceChildren();if(!state.memories.length){root.appendChild(makeEmpty("هنوز یادداشتی ذخیره نشده است."));return}state.memories.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));meta.appendChild(element("span","","رمزگذاری‌شده"));card.appendChild(meta);var actions=element("div","item-actions");var remove=element("button","secondary danger","حذف یادداشت");remove.type="button";remove.dataset.action="delete-memory";remove.dataset.id=item.id;actions.appendChild(remove);card.appendChild(actions);root.appendChild(card)})}
 function renderReminders(){var root=document.getElementById("reminder-list");root.replaceChildren();if(!state.reminders.length){root.appendChild(makeEmpty("یادآور فعالی وجود ندارد."));return}state.reminders.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","زمان: "+localDate(item.due_at)));meta.appendChild(element("span","","فعال"));card.appendChild(meta);var actions=element("div","item-actions");var cancel=element("button","secondary danger","لغو یادآور");cancel.type="button";cancel.dataset.action="cancel-reminder";cancel.dataset.id=item.id;actions.appendChild(cancel);card.appendChild(actions);root.appendChild(card)})}
 function renderOverview(){var root=document.getElementById("recent-items");root.replaceChildren();var latest=[];state.tasks.slice(0,3).forEach(function(item){latest.push({kind:"کار",text:item.title,at:item.created_at})});state.memories.slice(0,2).forEach(function(item){latest.push({kind:"یادداشت",text:item.content,at:item.created_at})});state.reminders.slice(0,2).forEach(function(item){latest.push({kind:"یادآور",text:item.content,at:item.due_at})});latest.sort(function(a,b){return b.at-a.at});if(!latest.length){root.appendChild(makeEmpty("هنوز داده‌ای ثبت نشده است. از بخش‌های کارها، یادداشت‌ها یا یادآورها شروع کن."));return}latest.slice(0,6).forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.text));var meta=element("div","item-meta");meta.appendChild(element("span","",item.kind));meta.appendChild(element("span","",localDate(item.at)));card.appendChild(meta);root.appendChild(card)})}
@@ -401,7 +474,7 @@ async function runToolForm(form){
   }finally{button.disabled=false}
 }
 
-function render(){document.getElementById("task-count").textContent=String(state.tasks.length);document.getElementById("memory-count").textContent=String(state.memories.length);document.getElementById("reminder-count").textContent=String(state.reminders.length);renderTasks();renderMemories();renderReminders();renderOverview()}
+function render(){document.getElementById("task-count").textContent=String(state.tasks.filter(function(item){return item.status!=="done"}).length);document.getElementById("memory-count").textContent=String(state.memories.length);document.getElementById("reminder-count").textContent=String(state.reminders.length);renderTasks();renderMemories();renderReminders();renderOverview()}
 async function refresh(){var data=await api("/mini-app/api/dashboard","GET");state.tasks=data.tasks||[];state.memories=data.memories||[];state.reminders=data.reminders||[];render();connection.textContent="متصل به DANIK";connection.style.color="var(--ok)";refreshBridgeHealth().catch(function(){state.bridgeHealth=null;renderBridgeHealth()})}
 function loadPanelData(tab){if(tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد.")});if(tab==="assistant"&&!state.assistant)refreshAssistant().catch(function(){showToast("تنظیمات دستیار دریافت نشد.")});if(tab==="tools"&&!state.toolsLoaded)refreshTools().catch(function(){showToast("فهرست ابزارها دریافت نشد.")})}
 function setDateMinimum(){var value=new Date(Date.now()+60000);value.setMinutes(value.getMinutes()-value.getTimezoneOffset());document.getElementById("reminder-date").min=value.toISOString().slice(0,16)}
@@ -471,10 +544,73 @@ document.getElementById("refresh-fraso-status").addEventListener("click",functio
 document.getElementById("fraso-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("fraso-text");var postText=input.value.trim();var button=document.getElementById("fraso-submit");if(!postText)return;button.disabled=true;try{var data=await api("/mini-app/api/fraso/drafts","POST",{text:postText});state.frasoDraftId=data.post_id;document.getElementById("refresh-fraso-status").disabled=false;await refreshFrasoStatus();showToast("پیش‌نویس ساخته شد؛ پیام تأیید را در تلگرام بررسی کن.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(error){showToast(error&&error.message==="channel_permission_missing"?"ربات مجوز انتشار در کانال ندارد.":"ساخت پیش‌نویس انجام نشد؛ اتصال و دسترسی کانال را بررسی کن.")}finally{button.disabled=false}});
 document.getElementById("close-mini-app").addEventListener("click",function(){if(tg&&typeof tg.close==="function")tg.close()});
 document.addEventListener("click",async function(event){var button=event.target.closest(\'button[data-action="copy-command"]\');if(!button)return;var value="/"+button.dataset.command;if(!/^\\/[a-z0-9_]{1,32}$/.test(value))return;try{if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){await navigator.clipboard.writeText(value)}else{var field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();var copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("clipboard_unavailable")}showToast("فرمان "+value+" کپی شد؛ آن را در گفت‌وگوی ربات ارسال کن.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("کپی خودکار در این مرورگر پشتیبانی نشد.")}});
-document.getElementById("task-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("task-title");var title=input.value.trim();if(!title)return;try{await api("/mini-app/api/tasks","POST",{title:title});input.value="";await refresh();showToast("کار ثبت شد.")}catch(_){showToast("ثبت کار انجام نشد. اتصال را بررسی کن.")}});
+function taskDateInput(seconds){
+  if(!seconds)return "";
+  var value=new Date(Number(seconds)*1000);
+  value.setMinutes(value.getMinutes()-value.getTimezoneOffset());
+  return value.toISOString().slice(0,16);
+}
+function resetTaskForm(){
+  state.editingTaskId=null;
+  document.getElementById("task-form").reset();
+  document.getElementById("task-priority").value="normal";
+  document.getElementById("task-category").value="study";
+  document.getElementById("task-form-submit").textContent="＋ ثبت کار";
+  document.getElementById("task-cancel-edit").hidden=true;
+}
+function beginTaskEdit(taskId){
+  var item=state.tasks.find(function(task){return task.id===taskId});if(!item)return;
+  state.editingTaskId=taskId;
+  document.getElementById("task-title").value=item.title;
+  document.getElementById("task-priority").value=item.priority||"normal";
+  document.getElementById("task-category").value=item.category||"other";
+  document.getElementById("task-due").value=taskDateInput(item.due_at);
+  document.getElementById("task-form-submit").textContent="ذخیره تغییرات";
+  document.getElementById("task-cancel-edit").hidden=false;
+  showPanel("tasks");
+  document.getElementById("task-title").focus();
+}
+document.getElementById("task-form").addEventListener("submit",async function(event){
+  event.preventDefault();
+  var title=document.getElementById("task-title").value.trim();
+  var dueValue=document.getElementById("task-due").value;
+  if(!title)return;
+  var payload={
+    title:title,
+    priority:document.getElementById("task-priority").value,
+    category:document.getElementById("task-category").value,
+    due_at:dueValue?new Date(dueValue).toISOString():null
+  };
+  var button=document.getElementById("task-form-submit");button.disabled=true;
+  try{
+    if(state.editingTaskId)await api("/mini-app/api/tasks/"+state.editingTaskId,"PATCH",payload);
+    else await api("/mini-app/api/tasks","POST",payload);
+    resetTaskForm();await refresh();showToast(state.editingTaskId?"تغییرات ذخیره شد.":"کار جدید ثبت شد.");
+  }catch(error){showToast("ذخیرهٔ کار انجام نشد؛ اطلاعات را بررسی کن.")}
+  finally{button.disabled=false}
+});
+document.getElementById("task-cancel-edit").addEventListener("click",resetTaskForm);
+document.getElementById("task-search").addEventListener("input",renderTasks);
+document.getElementById("task-filter").addEventListener("change",renderTasks);
 document.getElementById("memory-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("memory-content");var content=input.value.trim();if(!content)return;try{await api("/mini-app/api/memories","POST",{content:content});input.value="";await refresh();showToast("یادداشت به‌صورت رمزگذاری‌شده ذخیره شد.")}catch(_){showToast("ذخیره یادداشت انجام نشد.")}});
 document.getElementById("reminder-form").addEventListener("submit",async function(event){event.preventDefault();var content=document.getElementById("reminder-content").value.trim();var value=document.getElementById("reminder-date").value;if(!content||!value)return;try{await api("/mini-app/api/reminders","POST",{content:content,due_at:new Date(value).toISOString()});document.getElementById("reminder-content").value="";document.getElementById("reminder-date").value="";setDateMinimum();await refresh();showToast("یادآور ساخته شد.")}catch(_){showToast("زمان یادآور باید بین یک دقیقه تا یک سال آینده باشد.")}});
-document.addEventListener("click",async function(event){var button=event.target.closest("button[data-action]");if(!button)return;var action=button.dataset.action;var id=button.dataset.id;if(!id)return;if(action==="delete-memory"&&!(await confirmAction("این یادداشت برای همیشه حذف شود؟")))return;if(action==="cancel-reminder"&&!(await confirmAction("این یادآور لغو شود؟")))return;button.disabled=true;try{if(action==="complete-task")await api("/mini-app/api/tasks/"+id,"PATCH",{status:"done"});else if(action==="delete-memory")await api("/mini-app/api/memories/"+id,"DELETE");else if(action==="cancel-reminder")await api("/mini-app/api/reminders/"+id,"PATCH",{status:"cancelled"});else return;await refresh();showToast(action==="complete-task"?"کار تکمیل شد.":action==="delete-memory"?"یادداشت حذف شد.":"یادآور لغو شد.")}catch(_){button.disabled=false;showToast("عملیات انجام نشد. دوباره تلاش کن.")}});
+document.addEventListener("click",async function(event){
+  var button=event.target.closest("button[data-action]");if(!button)return;
+  var action=button.dataset.action;var id=button.dataset.id;if(!id)return;
+  if(action==="edit-task"){beginTaskEdit(id);return}
+  if(action==="delete-memory"&&!(await confirmAction("این یادداشت برای همیشه حذف شود؟")))return;
+  if(action==="cancel-reminder"&&!(await confirmAction("این یادآور لغو شود؟")))return;
+  button.disabled=true;
+  try{
+    if(action==="complete-task")await api("/mini-app/api/tasks/"+id,"PATCH",{status:"done"});
+    else if(action==="reopen-task")await api("/mini-app/api/tasks/"+id,"PATCH",{status:"open"});
+    else if(action==="delete-memory")await api("/mini-app/api/memories/"+id,"DELETE");
+    else if(action==="cancel-reminder")await api("/mini-app/api/reminders/"+id,"PATCH",{status:"cancelled"});
+    else return;
+    await refresh();
+    showToast(action==="complete-task"?"کار تکمیل شد.":action==="reopen-task"?"کار دوباره باز شد.":action==="delete-memory"?"یادداشت حذف شد.":"یادآور لغو شد.");
+  }catch(_){button.disabled=false;showToast("عملیات انجام نشد. دوباره تلاش کن.")}
+});
 setDateMinimum();
 if(!tg||!initData){connection.textContent="نشست تلگرام لازم است";showToast("این برنامه را از دکمه Open App داخل تلگرام باز کن.");return}
 tg.ready();if(typeof tg.expand==="function")tg.expand();
