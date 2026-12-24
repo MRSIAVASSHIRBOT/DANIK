@@ -237,7 +237,7 @@ async function token(request, env) {
     const row = await env.NATIVE_DB.prepare(
       "SELECT client_id, resource, scope, expires_at, consumed_at FROM native_chatgpt_oauth_refresh_tokens WHERE token_hash = ? AND owner_scope = 'owner'",
     ).bind(tokenHash).first();
-    if (!row || row.consumed_at !== null || Number(row.expires_at) <= now || row.client_id !== clientId || row.resource !== resource || !String(row.scope || "").split(/\\s+/).includes("offline_access")) {
+    if (!row || row.consumed_at !== null || Number(row.expires_at) <= now || row.client_id !== clientId || row.resource !== resource || !String(row.scope || "").split(/\s+/).includes("offline_access")) {
       return oauthError("invalid_grant");
     }
     const consumed = await env.NATIVE_DB.prepare(
@@ -284,7 +284,7 @@ async function token(request, env) {
     scope: row.scope, iat: now, exp: now + TOKEN_LIFETIME_SECONDS, jti: crypto.randomUUID(),
   });
   const response = { access_token: accessToken, token_type: "Bearer", expires_in: TOKEN_LIFETIME_SECONDS, scope: row.scope };
-  if (String(row.scope || "").split(/\\s+/).includes("offline_access")) {
+  if (String(row.scope || "").split(/\s+/).includes("offline_access")) {
     try {
       response.refresh_token = await storeRefreshToken(env.NATIVE_DB, clientId, resource, row.scope, now);
     } catch {
