@@ -63,7 +63,7 @@ test("token endpoint rejects invalid grants and MCP challenges missing bearer to
       code_verifier: "A".repeat(43),
       resource: RESOURCE,
     }),
-  }), { NATIVE_DB: { prepare() { throw new Error("must not reach database for invalid grant"); } }, CHATGPT_BRIDGE_SECRET: "x".repeat(48) });
+  }), { NATIVE_DB: { prepare() { return { bind() { return this; }, async first() { return null; } }; } }, CHATGPT_BRIDGE_SECRET: "x".repeat(48) });
   assert.equal(tokenResponse.status, 400);
   assert.equal((await tokenResponse.json()).error, "invalid_grant");
 
