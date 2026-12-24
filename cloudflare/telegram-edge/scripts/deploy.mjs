@@ -281,6 +281,7 @@ if (!Array.isArray(chatgptOAuthMigrationResult) || chatgptOAuthMigrationResult.s
 for (const [tableName, requiredColumns] of [
   ["native_chatgpt_oauth_login_codes", ["code_hash", "owner_scope", "expires_at", "consumed_at", "created_at"]],
   ["native_chatgpt_oauth_authorization_codes", ["code_hash", "owner_scope", "client_id", "redirect_uri", "code_challenge", "resource", "scope", "expires_at", "consumed_at", "created_at"]],
+  ["native_chatgpt_oauth_attempt_limits", ["ip_hash", "window_start", "request_count"]],
 ]) {
   const schema = await api(
     "POST",
