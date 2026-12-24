@@ -51,7 +51,29 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "native_interaction_settings",
             "native_interaction_records",
             "native_channel_post_drafts",
+            "native_chatgpt_oauth_login_codes",
+            "native_chatgpt_oauth_authorization_codes",
+            "native_chatgpt_oauth_attempt_limits",
         }
+
+        oauth_login_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_chatgpt_oauth_login_codes)")
+        }
+        assert oauth_login_columns == {"code_hash", "owner_scope", "expires_at", "consumed_at", "created_at"}
+        oauth_authorization_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_chatgpt_oauth_authorization_codes)")
+        }
+        assert oauth_authorization_columns == {
+            "code_hash", "owner_scope", "client_id", "redirect_uri", "code_challenge",
+            "resource", "scope", "expires_at", "consumed_at", "created_at",
+        }
+        oauth_attempt_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_chatgpt_oauth_attempt_limits)")
+        }
+        assert oauth_attempt_columns == {"ip_hash", "window_start", "request_count"}
 
         conversation_columns = {
             row[1]
@@ -148,6 +170,9 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "idx_native_business_automation_logs_expiry",
             "idx_native_interaction_records_owner_kind",
             "idx_native_channel_post_drafts_status_expiry",
+            "idx_native_chatgpt_oauth_login_codes_expiry",
+            "idx_native_chatgpt_oauth_authorization_codes_expiry",
+            "idx_native_chatgpt_oauth_attempt_limits_window",
         }
 
         business_connection_columns = {
