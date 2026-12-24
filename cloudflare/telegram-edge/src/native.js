@@ -4043,7 +4043,7 @@ async function handleNativeBusinessQuickCommand(env, message, deps, nowMs) {
       await reply(env, message.chatId, "حداکثر ۲۰ پاسخ آماده می‌توانی ذخیره کنی.", deps);
       return { status: "business_quick_reply_limit" };
     }
-    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY, FRASO_POST_MAX_CHARS);
+    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY);
     await env.NATIVE_DB.prepare(
       "INSERT INTO native_business_quick_replies (owner_scope,shortcut_key,text_ciphertext,created_at,updated_at) " +
       "VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_scope,shortcut_key) DO UPDATE SET " +
@@ -4844,7 +4844,7 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
   const nowSeconds = Math.floor(nowMs / 1000);
   const postId = crypto.randomUUID();
   try {
-    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY);
+    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY, FRASO_POST_MAX_CHARS);
     await env.NATIVE_DB.prepare(
       "INSERT INTO native_channel_post_drafts (post_id, owner_scope, payload_ciphertext, status, expires_at, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, ?)",
     ).bind(postId, OWNER_SCOPE, ciphertext, nowSeconds + FRASO_POST_TTL_SECONDS, nowSeconds, nowSeconds).run();
