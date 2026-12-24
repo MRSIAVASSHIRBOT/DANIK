@@ -11,6 +11,7 @@ function row(mode, text, overrides = {}) {
     request_id: "12345678-1234-4234-8234-123456789abc",
     mode,
     payload_text: text,
+    video_url: null,
     status: "pending",
     result_code: null,
     telegram_message_id: null,
@@ -64,6 +65,7 @@ class QueueD1 {
               item.status = "expired";
               item.result_code = "request_expired";
               item.payload_text = null;
+              item.video_url = null;
               item.updated_at = updatedAt;
               changes++;
             }
@@ -78,6 +80,7 @@ class QueueD1 {
               item.status = "delivery_unknown";
               item.result_code = "worker_interrupted";
               item.payload_text = null;
+              item.video_url = null;
               item.updated_at = updatedAt;
               changes++;
             }
@@ -100,6 +103,7 @@ class QueueD1 {
           item.result_code = resultCode;
           item.telegram_message_id = messageId;
           item.payload_text = null;
+          item.video_url = null;
           item.updated_at = updatedAt;
           return { meta: { changes: 1 } };
         }
@@ -198,4 +202,44 @@ test("invalid mode is rejected before the publisher is called", async () => {
   assert.equal(db.rows.get(request.request_id).status, "failed");
   assert.equal(db.rows.get(request.request_id).result_code, "invalid_payload");
   assert.equal(db.rows.get(request.request_id).payload_text, null);
+});
+
+
+test("video publish request calls the video publisher once and clears the temporary URL", async () => {
+  const videoUrl = "https://cdn.zsky.ai/outputs/fraso-intro.mp4";
+  const request = row("publish", "معرفی کوتاه فراسو", { video_url: videoUrl });
+  const db = new QueueD1([request]);
+  const calls = [];
+  const deps = {
+    publishVideo: async (_env, caption, url) => {
+      calls.push({ caption, url });
+      return { status: "post_published", messageId: 654 };
+    },
+  };
+
+  const result = await processChatGPTPublishQueue(environment(db), NOW, deps);
+
+  assert.equal(result.processed, 1);
+  assert.deepEqual(calls, [{ caption: "معرفی کوتاه فراسو", url: videoUrl }]);
+  assert.equal(db.rows.get(request.request_id).status, "sent");
+  assert.equal(db.rows.get(request.request_id).telegram_message_id, 654);
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+  assert.equal(db.rows.get(request.request_id).video_url, null);
+});
+
+test("video publish rejects non-ZSky URLs before calling the publisher", async () => {
+  const request = row("publish", "معرفی کوتاه فراسو", { video_url: "https://example.com/unsafe.mp4" });
+  const db = new QueueD1([request]);
+  let publishCalls = 0;
+
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishVideo: async () => { publishCalls++; return { status: "post_published", messageId: 655 }; },
+  });
+
+  assert.equal(result.processed, 1);
+  assert.equal(publishCalls, 0);
+  assert.equal(db.rows.get(request.request_id).status, "failed");
+  assert.equal(db.rows.get(request.request_id).result_code, "invalid_payload");
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+  assert.equal(db.rows.get(request.request_id).video_url, null);
 });

@@ -5,6 +5,7 @@ import {
   handleNativeTelegramCallback,
   handleNativeTelegramUpdate,
   decryptConversationPayload,
+  createFrasoVideoPostFromBridge,
 } from "../src/native.js";
 
 const OWNER_ID = 123456789;
@@ -48,7 +49,8 @@ class ChannelDraftD1 {
         if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'cancelled'")) {
           const [updatedAt, postId, ownerScope] = values;
           const row = db.rows.get(postId);
-          if (!row || row.owner_scope !== ownerScope || row.status !== "pending") return { meta: { changes: 0 } };
+          const expectedStatus = sql.includes("status = 'sending'") ? "sending" : "pending";
+          if (!row || row.owner_scope !== ownerScope || row.status !== expectedStatus) return { meta: { changes: 0 } };
           row.status = "cancelled";
           row.updated_at = updatedAt;
           return { meta: { changes: 1 } };
@@ -172,4 +174,64 @@ test("Fraso post command refuses to draft when bot lacks channel posting rights"
   const result = await handleNativeTelegramUpdate(environment(db), ownerUpdate("/post should not be drafted"), deps);
   assert.equal(result.status, "channel_permission_missing");
   assert.equal(db.rows.size, 0);
+});
+
+
+test("owner video post publishes through sendVideo and stores encrypted caption metadata", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const videoUrl = "https://cdn.zsky.ai/outputs/fraso-intro.mp4?token=short-lived";
+  const caption = "🌐 فراسو؛ فضایی برای یادگیری، کشف و پیوند ایده‌ها.";
+  const deps = dependencies(calls, {
+    downloadVideo: async (url) => {
+      calls.push({ kind: "download", url });
+      return new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0, 0, 0, 0, 0]);
+    },
+    sendVideo: async (_env, chatId, sentCaption, bytes) => {
+      calls.push({ kind: "sendVideo", chatId, caption: sentCaption, byteLength: bytes.byteLength });
+      return { message_id: 777 };
+    },
+  });
+
+  const result = await createFrasoVideoPostFromBridge(env, caption, videoUrl, deps);
+
+  assert.equal(result.status, "post_published");
+  assert.equal(result.messageId, 777);
+  assert.equal(db.rows.size, 1);
+  const row = [...db.rows.values()][0];
+  assert.equal(row.status, "sent");
+  const storedPayload = await decryptConversationPayload(row.payload_ciphertext, KEY);
+  const videoMarker = "\u0000FRASO_VIDEO_V1:";
+  assert.equal(storedPayload.startsWith(videoMarker), true);
+  const payload = JSON.parse(storedPayload.slice(videoMarker.length));
+  assert.deepEqual(payload, { version: 1, type: "video", caption, videoUrl });
+  assert.equal(calls.some((call) => call.kind === "download" && call.url === videoUrl), true);
+  assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 16), true);
+});
+
+
+test("failed video download is marked cancelled before any Telegram send attempt", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls, {
+    downloadVideo: async () => { throw new Error("temporary source unavailable"); },
+    sendVideo: async () => {
+      calls.push({ kind: "sendVideo" });
+      return { message_id: 778 };
+    },
+  });
+
+  const result = await createFrasoVideoPostFromBridge(
+    env,
+    "معرفی کوتاه فراسو",
+    "https://cdn.zsky.ai/outputs/fraso-intro.mp4?token=short-lived",
+    deps,
+  );
+
+  assert.equal(result.status, "video_source_failed");
+  assert.equal(db.rows.size, 1);
+  assert.equal([...db.rows.values()][0].status, "cancelled");
+  assert.equal(calls.some((call) => call.kind === "sendVideo"), false);
 });
