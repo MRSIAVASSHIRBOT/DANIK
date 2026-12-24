@@ -5011,6 +5011,9 @@ async function createChatGPTConnectCode(env, message, deps, nowMs) {
       "DELETE FROM native_chatgpt_oauth_authorization_codes WHERE expires_at <= ? OR consumed_at IS NOT NULL",
     ).bind(now).run();
     await env.NATIVE_DB.prepare(
+      "DELETE FROM native_chatgpt_oauth_attempt_limits WHERE window_start < ?",
+    ).bind(now - 3600).run();
+    await env.NATIVE_DB.prepare(
       "INSERT INTO native_chatgpt_oauth_login_codes (code_hash, owner_scope, expires_at, consumed_at, created_at) VALUES (?, 'owner', ?, NULL, ?)",
     ).bind(codeHash, now + 300, now).run();
   } catch {
