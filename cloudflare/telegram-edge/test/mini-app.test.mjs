@@ -139,6 +139,12 @@ class MiniAppD1 {
           db.reminders.push({ reminder_id, owner_scope, payload_ciphertext, due_at, status: "pending", created_at, updated_at });
           return { meta: { changes: 1 } };
         }
+        if (sql.includes("UPDATE native_reminders SET payload_ciphertext = ?")) {
+          const [payload_ciphertext, due_at, updated_at, reminder_id, scope] = this.values;
+          const row = db.reminders.find(item => item.reminder_id === reminder_id && item.owner_scope === scope && item.status === "pending");
+          if (row) { row.payload_ciphertext = payload_ciphertext; row.due_at = due_at; row.updated_at = updated_at; }
+          return { meta: { changes: row ? 1 : 0 } };
+        }
         if (sql.includes("UPDATE native_reminders SET status = 'cancelled'")) {
           const [updated_at, reminder_id, scope] = this.values;
           const row = db.reminders.find(item => item.reminder_id === reminder_id && item.owner_scope === scope && item.status === "pending");
@@ -227,6 +233,10 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /id="task-due"/);
   assert.match(html, /id="task-filter"/);
   assert.match(html, /id="task-search"/);
+  assert.match(html, /REMINDER MANAGER/);
+  assert.match(html, /id="reminder-search"/);
+  assert.match(html, /id="reminder-cancel-edit"/);
+
   assert.match(html, /form\[data-session-rename\]/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -547,9 +557,46 @@ test("creates encrypted tasks and memories and cancels reminders", async () => {
   const reminderId = (await response.json()).id;
   assert.equal(await decryptConversationPayload(db.reminders[0].payload_ciphertext, KEY), "مرور درس شبکه");
 
+  const rescheduledAt = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
+  response = await call(env, "/mini-app/api/reminders/" + reminderId, "PATCH", {
+    content: "مرور فصل دوم شبکه", due_at: rescheduledAt,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await decryptConversationPayload(db.reminders[0].payload_ciphertext, KEY), "مرور فصل دوم شبکه");
+  assert.equal(db.reminders[0].due_at, Math.floor(Date.parse(rescheduledAt) / 1000));
+
+  response = await call(env, "/mini-app/api/reminders/" + reminderId, "PATCH", {
+    content: "زمان نامعتبر", due_at: new Date(Date.now() - 10_000).toISOString(),
+  });
+  assert.equal(response.status, 400);
+
   response = await call(env, "/mini-app/api/reminders/" + reminderId, "PATCH", { status: "cancelled" });
   assert.equal(response.status, 200);
   assert.equal(db.reminders[0].status, "cancelled");
+});
+
+test("reschedules encrypted reminders and rejects unknown or non-owner updates", async () => {
+  const env = createEnv();
+  const dueAt = new Date(Date.now() + 20 * 60_000).toISOString();
+  const created = await call(env, "/mini-app/api/reminders", "POST", { content: "جلسه مطالعه", due_at: dueAt });
+  assert.equal(created.status, 201);
+  const id = (await created.json()).id;
+  const newDue = new Date(Date.now() + 60 * 60_000).toISOString();
+
+  let response = await call(env, "/mini-app/api/reminders/" + id, "PATCH", {
+    content: "جلسه مطالعه و تمرین", due_at: newDue,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await decryptConversationPayload(env.NATIVE_DB.reminders[0].payload_ciphertext, KEY), "جلسه مطالعه و تمرین");
+
+  response = await call(env, "/mini-app/api/reminders/ffffffff", "PATCH", {
+    content: "یادآور ناموجود", due_at: newDue,
+  });
+  assert.equal(response.status, 404);
+  response = await call(env, "/mini-app/api/reminders/" + id, "PATCH", {
+    content: "دسترسی غیرمجاز", due_at: newDue,
+  }, initData(OWNER_ID + 1));
+  assert.equal(response.status, 401);
 });
 
 test("rejects invalid reminder times and oversized task titles", async () => {

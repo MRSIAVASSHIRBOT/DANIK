@@ -112,7 +112,20 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
 .secondary:hover{border-color:var(--accent);color:var(--accent-strong)}
 .danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
-.reminder-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+
+.reminder-form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end;gap:11px}
+.reminder-field{display:grid;gap:6px;min-width:0}
+.reminder-field label{font-size:10px;color:var(--muted);font-weight:750}
+.reminder-field input{width:100%;min-width:0;min-height:43px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.reminder-field input:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 25%,transparent);outline-offset:1px}
+.reminder-form-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.reminder-toolbar{display:grid;gap:8px;margin-bottom:12px}
+.reminder-toolbar input{width:100%;min-height:43px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--surface-soft);color:var(--text);font:inherit;font-size:11px}
+.reminder-summary{color:var(--muted);font-size:10px;padding:0 2px}
+.reminder-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.reminder-card-actions .secondary{min-height:34px;padding:7px 10px}
+.reminder-snooze-label{font-size:9px;color:var(--muted);margin:8px 0 0}
+\n.reminder-form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end;gap:11px}
 .reminder-form button{align-self:flex-start}
 
 .task-form{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
@@ -180,7 +193,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
-@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.task-fields{grid-template-columns:1fr}.task-toolbar{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
+@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.task-fields{grid-template-columns:1fr}.task-toolbar{grid-template-columns:minmax(0,1fr)}.reminder-form{grid-template-columns:1fr}.reminder-form-actions{grid-column:auto}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
 @media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -254,9 +267,14 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
       <form class="entry-form" id="memory-form"><label for="memory-content">متن یادداشت</label><textarea id="memory-content" name="content" maxlength="1500" required placeholder="یک نکته یا یادداشت مهم…"></textarea><button class="primary" type="submit">ذخیره یادداشت</button></form>
       <div class="items" id="memory-list"><div class="empty">هنوز یادداشتی ذخیره نشده است.</div></div>
     </section>
-    <section class="panel" id="panel-reminders" role="tabpanel" aria-label="یادآورها">
-      <div class="panel-head"><div><span class="panel-kicker">REMINDERS</span><h2>یادآورها</h2><p>برای کارهای زمان‌دار، یادآور بساز تا پیام آن در تلگرام برایت ارسال شود.</p></div></div>
-      <form class="entry-form reminder-form" id="reminder-form"><label for="reminder-content">متن یادآور</label><input id="reminder-content" name="content" maxlength="500" required placeholder="مثلاً مرور درس شبکه"><label for="reminder-date">زمان یادآوری · منطقه زمانی دستگاه</label><input id="reminder-date" name="due_at" type="datetime-local" required><button class="primary" type="submit">◷ ساخت یادآور</button></form>
+    <section class="panel" id="panel-reminders" role="tabpanel" aria-label="مدیریت یادآورها">
+      <div class="panel-head"><div><span class="panel-kicker">REMINDER MANAGER</span><h2>مدیریت یادآورها</h2><p>یادآورها را جست‌وجو، ویرایش یا با یک لمس به زمان دیگری منتقل کن.</p></div><span class="panel-badge" id="reminder-active-badge">— فعال</span></div>
+      <form class="entry-form reminder-form" id="reminder-form">
+        <div class="reminder-field"><label for="reminder-content">متن یادآور</label><input id="reminder-content" name="content" maxlength="500" required placeholder="مثلاً مرور درس شبکه"></div>
+        <div class="reminder-field"><label for="reminder-date">زمان یادآوری · منطقه زمانی دستگاه</label><input id="reminder-date" name="due_at" type="datetime-local" required></div>
+        <div class="reminder-form-actions"><button class="primary" id="reminder-form-submit" type="submit">◷ ساخت یادآور</button><button class="secondary" id="reminder-cancel-edit" type="button" hidden>لغو ویرایش</button></div>
+      </form>
+      <div class="reminder-toolbar"><input id="reminder-search" type="search" maxlength="100" placeholder="جست‌وجوی متن یادآورها…" aria-label="جست‌وجوی یادآورها"><span class="reminder-summary" id="reminder-summary">در حال دریافت یادآورها…</span></div>
       <div class="items" id="reminder-list"><div class="empty">یادآور فعالی وجود ندارد.</div></div>
     </section>
     <section class="panel" id="panel-fraso" role="tabpanel" aria-label="استودیوی انتشار فراسو">
@@ -356,7 +374,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 "use strict";
 var tg=window.Telegram&&window.Telegram.WebApp;
 var initData=tg&&typeof tg.initData==="string"?tg.initData:"";
-var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false,editingTaskId:null};
+var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false,editingTaskId:null,editingReminderId:null};
 var panels=["overview","tasks","memories","reminders","assistant","tools","commands","fraso"];
 var toastTimer=null;
 var connection=document.getElementById("connection");
@@ -410,7 +428,28 @@ function renderTasks(){
   });
 }
 function renderMemories(){var root=document.getElementById("memory-list");root.replaceChildren();if(!state.memories.length){root.appendChild(makeEmpty("هنوز یادداشتی ذخیره نشده است."));return}state.memories.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));meta.appendChild(element("span","","رمزگذاری‌شده"));card.appendChild(meta);var actions=element("div","item-actions");var remove=element("button","secondary danger","حذف یادداشت");remove.type="button";remove.dataset.action="delete-memory";remove.dataset.id=item.id;actions.appendChild(remove);card.appendChild(actions);root.appendChild(card)})}
-function renderReminders(){var root=document.getElementById("reminder-list");root.replaceChildren();if(!state.reminders.length){root.appendChild(makeEmpty("یادآور فعالی وجود ندارد."));return}state.reminders.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","زمان: "+localDate(item.due_at)));meta.appendChild(element("span","","فعال"));card.appendChild(meta);var actions=element("div","item-actions");var cancel=element("button","secondary danger","لغو یادآور");cancel.type="button";cancel.dataset.action="cancel-reminder";cancel.dataset.id=item.id;actions.appendChild(cancel);card.appendChild(actions);root.appendChild(card)})}
+function renderReminders(){
+  var root=document.getElementById("reminder-list");root.replaceChildren();
+  var query=document.getElementById("reminder-search").value.trim().toLocaleLowerCase();
+  var filtered=state.reminders.filter(function(item){return !query||item.content.toLocaleLowerCase().includes(query)});
+  document.getElementById("reminder-active-badge").textContent=state.reminders.length+" فعال";
+  document.getElementById("reminder-summary").textContent=filtered.length+" یادآور از "+state.reminders.length+" مورد فعال";
+  if(!filtered.length){root.appendChild(makeEmpty(query?"یادآوری با این جست‌وجو پیدا نشد.":"یادآور فعالی وجود ندارد."));return}
+  filtered.forEach(function(item){
+    var card=element("article","item");card.appendChild(element("div","item-main",item.content));
+    var meta=element("div","item-meta");
+    meta.appendChild(element("span","","زمان: "+localDate(item.due_at)));
+    meta.appendChild(element("span","","فعال · رمزگذاری‌شده"));
+    card.appendChild(meta);
+    var actions=element("div","reminder-card-actions");
+    var edit=element("button","secondary","ویرایش");edit.type="button";edit.dataset.action="edit-reminder";edit.dataset.id=item.id;actions.appendChild(edit);
+    var snooze15=element("button","secondary","۱۵ دقیقه");snooze15.type="button";snooze15.dataset.action="snooze-reminder";snooze15.dataset.id=item.id;snooze15.dataset.minutes="15";actions.appendChild(snooze15);
+    var snooze60=element("button","secondary","۱ ساعت");snooze60.type="button";snooze60.dataset.action="snooze-reminder";snooze60.dataset.id=item.id;snooze60.dataset.minutes="60";actions.appendChild(snooze60);
+    var snoozeDay=element("button","secondary","فردا");snoozeDay.type="button";snoozeDay.dataset.action="snooze-reminder";snoozeDay.dataset.id=item.id;snoozeDay.dataset.minutes="1440";actions.appendChild(snoozeDay);
+    var cancel=element("button","secondary danger","لغو");cancel.type="button";cancel.dataset.action="cancel-reminder";cancel.dataset.id=item.id;actions.appendChild(cancel);
+    card.appendChild(actions);root.appendChild(card);
+  });
+}
 function renderOverview(){var root=document.getElementById("recent-items");root.replaceChildren();var latest=[];state.tasks.slice(0,3).forEach(function(item){latest.push({kind:"کار",text:item.title,at:item.created_at})});state.memories.slice(0,2).forEach(function(item){latest.push({kind:"یادداشت",text:item.content,at:item.created_at})});state.reminders.slice(0,2).forEach(function(item){latest.push({kind:"یادآور",text:item.content,at:item.due_at})});latest.sort(function(a,b){return b.at-a.at});if(!latest.length){root.appendChild(makeEmpty("هنوز داده‌ای ثبت نشده است. از بخش‌های کارها، یادداشت‌ها یا یادآورها شروع کن."));return}latest.slice(0,6).forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.text));var meta=element("div","item-meta");meta.appendChild(element("span","",item.kind));meta.appendChild(element("span","",localDate(item.at)));card.appendChild(meta);root.appendChild(card)})}
 function renderBridgeHealth(){var root=document.getElementById("bridge-health");if(!root)return;root.replaceChildren();var health=state.bridgeHealth;if(!health){root.appendChild(element("div","item-main","وضعیت اتصال ابزارهای محلی دریافت نشد."));return}var local=health.local||null;var hub=health.hub||null;var localOnline=local&&local.online===true;root.appendChild(element("div","item-main",localOnline?"ارتباط سرویس محلی فعال است":"ارتباط سرویس محلی در حال حاضر فعال نیست"));root.appendChild(element("div","item-meta",local&&local.last_seen_at?"آخرین ارتباط موفق: "+localDate(local.last_seen_at):"هنوز ارتباط موفقی ثبت نشده است."));var labels={authenticated:"اتصال به سرویس محلی SIA: تأییدشده",not_paired:"اتصال به سرویس محلی SIA: جفت نشده",disabled:"اتصال سرویس محلی SIA غیرفعال است",unavailable:"وضعیت سرویس محلی SIA در دسترس نیست",scope_missing:"مجوز لازم برای اتصال به سرویس محلی SIA موجود نیست",stale:"آخرین وضعیت اتصال به SIA قدیمی است",unknown:"وضعیت اتصال به سرویس محلی SIA هنوز مشخص نیست"};root.appendChild(element("div","item-meta",labels[hub&&hub.status]||labels.unknown))}
 async function refreshBridgeHealth(){var data=await api("/mini-app/api/connection","GET");state.bridgeHealth={local:data.local_bridge||null,hub:data.hub_pairing||null};renderBridgeHealth()}
@@ -595,11 +634,59 @@ document.getElementById("task-cancel-edit").addEventListener("click",resetTaskFo
 document.getElementById("task-search").addEventListener("input",renderTasks);
 document.getElementById("task-filter").addEventListener("change",renderTasks);
 document.getElementById("memory-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("memory-content");var content=input.value.trim();if(!content)return;try{await api("/mini-app/api/memories","POST",{content:content});input.value="";await refresh();showToast("یادداشت به‌صورت رمزگذاری‌شده ذخیره شد.")}catch(_){showToast("ذخیره یادداشت انجام نشد.")}});
-document.getElementById("reminder-form").addEventListener("submit",async function(event){event.preventDefault();var content=document.getElementById("reminder-content").value.trim();var value=document.getElementById("reminder-date").value;if(!content||!value)return;try{await api("/mini-app/api/reminders","POST",{content:content,due_at:new Date(value).toISOString()});document.getElementById("reminder-content").value="";document.getElementById("reminder-date").value="";setDateMinimum();await refresh();showToast("یادآور ساخته شد.")}catch(_){showToast("زمان یادآور باید بین یک دقیقه تا یک سال آینده باشد.")}});
+function reminderDateInput(seconds){
+  if(!seconds)return "";
+  var value=new Date(Number(seconds)*1000);
+  value.setMinutes(value.getMinutes()-value.getTimezoneOffset());
+  return value.toISOString().slice(0,16);
+}
+function resetReminderForm(){
+  state.editingReminderId=null;
+  document.getElementById("reminder-form").reset();
+  document.getElementById("reminder-form-submit").textContent="◷ ساخت یادآور";
+  document.getElementById("reminder-cancel-edit").hidden=true;
+  setDateMinimum();
+}
+function beginReminderEdit(reminderId){
+  var item=state.reminders.find(function(reminder){return reminder.id===reminderId});if(!item)return;
+  state.editingReminderId=reminderId;
+  document.getElementById("reminder-content").value=item.content;
+  document.getElementById("reminder-date").value=reminderDateInput(item.due_at);
+  document.getElementById("reminder-form-submit").textContent="ذخیره تغییرات";
+  document.getElementById("reminder-cancel-edit").hidden=false;
+  showPanel("reminders");
+  document.getElementById("reminder-content").focus();
+}
+document.getElementById("reminder-form").addEventListener("submit",async function(event){
+  event.preventDefault();
+  var content=document.getElementById("reminder-content").value.trim();
+  var value=document.getElementById("reminder-date").value;
+  if(!content||!value)return;
+  var editing=Boolean(state.editingReminderId);var editingId=state.editingReminderId;
+  var button=document.getElementById("reminder-form-submit");button.disabled=true;
+  var payload={content:content,due_at:new Date(value).toISOString()};
+  try{
+    if(editing)await api("/mini-app/api/reminders/"+editingId,"PATCH",payload);
+    else await api("/mini-app/api/reminders","POST",payload);
+    resetReminderForm();await refresh();showToast(editing?"یادآور ویرایش شد.":"یادآور ساخته شد.");
+  }catch(_){showToast("زمان یادآور باید بین یک دقیقه تا یک سال آینده باشد.")}
+  finally{button.disabled=false}
+});
+document.getElementById("reminder-cancel-edit").addEventListener("click",resetReminderForm);
+document.getElementById("reminder-search").addEventListener("input",renderReminders);
 document.addEventListener("click",async function(event){
   var button=event.target.closest("button[data-action]");if(!button)return;
   var action=button.dataset.action;var id=button.dataset.id;if(!id)return;
   if(action==="edit-task"){beginTaskEdit(id);return}
+  if(action==="edit-reminder"){beginReminderEdit(id);return}
+  if(action==="snooze-reminder"){
+    var reminder=state.reminders.find(function(item){return item.id===id});if(!reminder)return;
+    var minutes=Math.max(1,Math.min(525600,Number(button.dataset.minutes)||60));
+    button.disabled=true;
+    try{await api("/mini-app/api/reminders/"+id,"PATCH",{content:reminder.content,due_at:new Date(Date.now()+minutes*60_000).toISOString()});await refresh();showToast("زمان یادآور به تعویق افتاد.")}
+    catch(_){button.disabled=false;showToast("تعویق یادآور انجام نشد.")}
+    return;
+  }
   if(action==="delete-memory"&&!(await confirmAction("این یادداشت برای همیشه حذف شود؟")))return;
   if(action==="cancel-reminder"&&!(await confirmAction("این یادآور لغو شود؟")))return;
   button.disabled=true;
@@ -1018,14 +1105,39 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
     if (reminderMatch) {
       if (request.method !== "PATCH") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
-      if (!parsed.ok || Object.keys(parsed.value || {}).sort().join(",") !== "status" || parsed.value.status !== "cancelled") {
-        return json({ error: "invalid_payload" }, parsed.ok ? 400 : parsed.status);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      const input = parsed.value || {};
+      const keys = Object.keys(input).sort().join(",");
+
+      if (keys === "status") {
+        if (input.status !== "cancelled") return json({ error: "invalid_status" }, 400);
+        const result = await env.NATIVE_DB.prepare(
+          "UPDATE native_reminders SET status = 'cancelled', updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
+        ).bind(Math.floor(Date.now() / 1000), reminderMatch[1], OWNER_SCOPE).run();
+        if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
+        return json({ ok: true, status: "cancelled" });
       }
+
+      if (keys !== "content,due_at") return json({ error: "invalid_payload" }, 400);
+      const content = typeof input.content === "string" ? input.content.trim() : "";
+      const timestamp = input.due_at;
+      if (!content || content.length > 500 || typeof timestamp !== "string" || !REMINDER_TIMESTAMP_PATTERN.test(timestamp)) {
+        return json({ error: "invalid_reminder" }, 400);
+      }
+      const dueMs = Date.parse(timestamp);
+      const nowMs = Date.now();
+      if (
+        !Number.isFinite(dueMs) ||
+        dueMs < nowMs + 60_000 ||
+        dueMs > nowMs + MAX_REMINDER_AHEAD_SECONDS * 1000
+      ) return json({ error: "invalid_reminder_time" }, 400);
+
+      const ciphertext = await encryptConversationPayload(content, env.QUEUE_ENCRYPTION_KEY);
       const result = await env.NATIVE_DB.prepare(
-        "UPDATE native_reminders SET status = 'cancelled', updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
-      ).bind(Math.floor(Date.now() / 1000), reminderMatch[1], OWNER_SCOPE).run();
+        "UPDATE native_reminders SET payload_ciphertext = ?, due_at = ?, updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
+      ).bind(ciphertext, Math.floor(dueMs / 1000), Math.floor(nowMs / 1000), reminderMatch[1], OWNER_SCOPE).run();
       if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
-      return json({ ok: true });
+      return json({ ok: true, status: "rescheduled" });
     }
 
     return json({ error: "not_found" }, 404);
