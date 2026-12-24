@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 
 import worker from "../src/index.js";
 import { buildMiniAppPage } from "../src/mini_app.js";
-import { decryptConversationPayload, decryptNativeTaskPayload } from "../src/native.js";
+import { decryptConversationPayload, decryptNativeTaskPayload, decryptNativeMemoryPayload, encryptConversationPayload } from "../src/native.js";
 
 const OWNER_ID = 123456789;
 const BOT_TOKEN = "123456789:" + "B".repeat(35);
@@ -128,6 +128,12 @@ class MiniAppD1 {
           db.memories.push({ memory_id, owner_scope, content_ciphertext, created_at });
           return { meta: { changes: 1 } };
         }
+        if (sql.includes("UPDATE native_memory_items SET content_ciphertext = ?")) {
+          const [content_ciphertext, memory_id, scope] = this.values;
+          const row = db.memories.find(item => item.memory_id === memory_id && item.owner_scope === scope);
+          if (row) row.content_ciphertext = content_ciphertext;
+          return { meta: { changes: row ? 1 : 0 } };
+        }
         if (sql.includes("DELETE FROM native_memory_items")) {
           const [memory_id, scope] = this.values;
           const before = db.memories.length;
@@ -236,6 +242,11 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /REMINDER MANAGER/);
   assert.match(html, /id="reminder-search"/);
   assert.match(html, /id="reminder-cancel-edit"/);
+  assert.match(html, /PRIVATE KNOWLEDGE/);
+  assert.match(html, /id="memory-search"/);
+  assert.match(html, /id="memory-filter"/);
+  assert.match(html, /id="memory-pinned"/);
+  assert.match(html, /id="memory-cancel-edit"/);
 
   assert.match(html, /form\[data-session-rename\]/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
@@ -525,6 +536,69 @@ test("task planner stores encrypted metadata, supports editing, deadlines, filte
   assert.equal(denied.status, 401);
 });
 
+test("notes manager encrypts category and pin metadata and keeps legacy rows readable", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/memories", "POST", {
+    content: "نکته مهم درباره شبکه",
+    category: "study",
+    pinned: true,
+  });
+  assert.equal(response.status, 201);
+  const created = await response.json();
+  const saved = env.NATIVE_DB.memories.find(item => item.memory_id === created.id);
+  assert.ok(saved);
+  assert.notEqual(saved.content_ciphertext, "نکته مهم درباره شبکه");
+  assert.deepEqual(await decryptNativeMemoryPayload(saved.content_ciphertext, KEY), {
+    content: "نکته مهم درباره شبکه", category: "study", pinned: true,
+  });
+
+  response = await call(env, "/mini-app/api/dashboard");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.memories[0].content, "نکته مهم درباره شبکه");
+  assert.equal(body.memories[0].category, "study");
+  assert.equal(body.memories[0].pinned, true);
+
+  response = await call(env, "/mini-app/api/memories/" + created.id, "PATCH", {
+    content: "نسخه ویرایش‌شده نکته شبکه",
+    category: "project",
+    pinned: false,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await decryptNativeMemoryPayload(saved.content_ciphertext, KEY), {
+    content: "نسخه ویرایش‌شده نکته شبکه", category: "project", pinned: false,
+  });
+
+  const legacyCiphertext = await encryptConversationPayload("یادداشت قدیمی بدون metadata", KEY);
+  env.NATIVE_DB.memories.push({
+    memory_id: "legacy01", owner_scope: "owner", content_ciphertext: legacyCiphertext, created_at: 1,
+  });
+  response = await call(env, "/mini-app/api/dashboard");
+  body = await response.json();
+  const legacy = body.memories.find(item => item.id === "legacy01");
+  assert.deepEqual(
+    { content: legacy.content, category: legacy.category, pinned: legacy.pinned },
+    { content: "یادداشت قدیمی بدون metadata", category: "other", pinned: false },
+  );
+
+  response = await call(env, "/mini-app/api/memories/" + created.id, "PATCH", {
+    content: "یادداشت", category: "unknown", pinned: true,
+  });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/memories/" + created.id, "PATCH", {
+    content: "یادداشت", category: "study", pinned: "yes",
+  });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/memories/ffffffff", "PATCH", {
+    content: "یادداشت", category: "study", pinned: true,
+  });
+  assert.equal(response.status, 404);
+  const denied = await call(env, "/mini-app/api/memories", "POST", {
+    content: "یادداشت غیرمجاز", category: "personal", pinned: false,
+  }, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;
@@ -545,7 +619,9 @@ test("creates encrypted tasks and memories and cancels reminders", async () => {
   response = await call(env, "/mini-app/api/memories", "POST", { content: "یادداشت خصوصی" });
   assert.equal(response.status, 201);
   const memoryId = (await response.json()).id;
-  assert.equal(await decryptConversationPayload(db.memories[0].content_ciphertext, KEY), "یادداشت خصوصی");
+  assert.deepEqual(await decryptNativeMemoryPayload(db.memories[0].content_ciphertext, KEY), {
+    content: "یادداشت خصوصی", category: "other", pinned: false,
+  });
 
   response = await call(env, "/mini-app/api/memories/" + memoryId, "DELETE");
   assert.equal(response.status, 200);
