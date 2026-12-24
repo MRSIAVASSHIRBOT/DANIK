@@ -335,7 +335,40 @@ const chatgptPublishQueueColumns = new Set((chatgptPublishQueueSchema?.[0]?.resu
 if (["request_id", "mode", "payload_text", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].some((column) => !chatgptPublishQueueColumns.has(column))) {
   throw new Error("ChatGPT publish-queue schema verification failed; Worker deployment stopped safely.");
 }
+
 console.log("Native ChatGPT short-lived publish inbox migration 0016 applied and verified on NATIVE_DB.");
+
+// Migration 0017 is additive but SQLite ALTER TABLE ADD COLUMN is not
+// repeatable. Inspect the live NATIVE_DB first, apply only when missing, and
+// verify the exact column before uploading code that selects it.
+const chatgptVideoQueueBefore = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptVideoQueueBeforeColumns = new Set((chatgptVideoQueueBefore?.[0]?.results || []).map((column) => column.name));
+if (!chatgptVideoQueueBeforeColumns.has("video_url")) {
+  const chatgptVideoQueueMigrationSql = readFileSync(resolve("native-migrations/0017_chatgpt_video_publish_queue.sql"), "utf8");
+  if (!chatgptVideoQueueMigrationSql.trim()) throw new Error("ChatGPT video-queue migration is empty.");
+  const chatgptVideoQueueMigrationResult = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: chatgptVideoQueueMigrationSql },
+  );
+  if (!Array.isArray(chatgptVideoQueueMigrationResult) || chatgptVideoQueueMigrationResult.some((statement) => statement?.success !== true)) {
+    throw new Error("ChatGPT video-queue migration did not complete successfully; Worker deployment stopped safely.");
+  }
+}
+const chatgptVideoQueueAfter = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptVideoQueueAfterColumns = new Set((chatgptVideoQueueAfter?.[0]?.results || []).map((column) => column.name));
+if (!["request_id", "mode", "payload_text", "video_url", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => chatgptVideoQueueAfterColumns.has(column))) {
+  throw new Error("ChatGPT video-queue schema verification failed; Worker deployment stopped safely.");
+}
+console.log("Native ChatGPT video-publish queue migration 0017 applied or already present and verified on NATIVE_DB.");
 
 
 
