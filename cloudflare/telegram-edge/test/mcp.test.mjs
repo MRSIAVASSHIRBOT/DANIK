@@ -142,7 +142,7 @@ async function sha256Hex(value) {
 function base64url(bytes) {
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 test("owner one-time code completes OAuth PKCE and unlocks authenticated MCP tools", async () => {
