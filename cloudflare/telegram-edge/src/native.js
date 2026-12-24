@@ -5224,6 +5224,7 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
     return { status: "not_configured" };
   }
 
+  let sendAttemptStarted = false;
   try {
     const storedPayload = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
     let videoPayload = null;
@@ -5233,28 +5234,39 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
     } catch {
       // Existing text drafts are stored as plain UTF-8 text.
     }
-    const sent = videoPayload
-      ? await (async () => {
-        if (
-          typeof videoPayload.caption !== "string" ||
-          !videoPayload.caption.trim() ||
-          videoPayload.caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
-          !isAllowedZskyVideoUrl(videoPayload.videoUrl)
-        ) throw new Error("fraso_video_payload_invalid");
-        const videoBytes = await downloadFrasoVideo(videoPayload.videoUrl, deps);
-        return sendFrasoTelegramVideo(env, channelId, videoPayload.caption, videoBytes, deps);
-      })()
-      : await callTelegramLookupApi(env, "sendMessage", {
+
+    let sent;
+    if (videoPayload) {
+      if (
+        typeof videoPayload.caption !== "string" ||
+        !videoPayload.caption.trim() ||
+        videoPayload.caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
+        !isAllowedZskyVideoUrl(videoPayload.videoUrl)
+      ) throw new Error("fraso_video_payload_invalid");
+      const videoBytes = await downloadFrasoVideo(videoPayload.videoUrl, deps);
+      sendAttemptStarted = true;
+      sent = await sendFrasoTelegramVideo(env, channelId, videoPayload.caption, videoBytes, deps);
+    } else {
+      sendAttemptStarted = true;
+      sent = await callTelegramLookupApi(env, "sendMessage", {
         chat_id: channelId,
         text: storedPayload,
         disable_web_page_preview: true,
       }, deps);
+    }
     await db.prepare(
       "UPDATE native_channel_post_drafts SET status = 'sent', telegram_message_id = ?, published_at = ?, updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
     ).bind(Number(sent?.message_id || 0), nowSeconds, nowSeconds, postId, OWNER_SCOPE).run();
     await reply(env, chat.id, "✅ پست با موفقیت در کانال فراسو منتشر شد. شناسه پیام: " + String(sent?.message_id || "نامشخص"), deps);
     return { status: "post_published", messageId: sent?.message_id || null };
   } catch {
+    if (!sendAttemptStarted) {
+      await db.prepare(
+        "UPDATE native_channel_post_drafts SET status = 'cancelled', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
+      ).bind(nowSeconds, postId, OWNER_SCOPE).run();
+      await reply(env, chat.id, "دریافت یا اعتبارسنجی فایل ویدئو ناموفق بود؛ هیچ پستی در کانال ارسال نشد.", deps);
+      return { status: "video_source_failed" };
+    }
     await db.prepare(
       "UPDATE native_channel_post_drafts SET status = 'delivery_unknown', updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
     ).bind(nowSeconds, postId, OWNER_SCOPE).run();
