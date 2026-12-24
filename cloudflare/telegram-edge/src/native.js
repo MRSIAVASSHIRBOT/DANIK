@@ -2607,6 +2607,64 @@ function renderRegisteredToolResult(toolId, result) {
 }
 
 async function handleRegisteredToolCommand(env, message, deps, nowMs, command) {
+
+export async function runNativeMiniAppTool(env, userId, toolId, input, nowMs = Date.now(), deps = {}) {
+  const expectedOwner = Number(env?.ALLOWED_TELEGRAM_USER_ID);
+  if (!Number.isSafeInteger(userId) || userId <= 0 || userId !== expectedOwner) {
+    throw new Error("owner_only");
+  }
+  if (!env?.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    throw new Error("tool_audit_unavailable");
+  }
+
+  const toolInputs = {
+    "calculator.evaluate": { keys: ["expression"], command: "/calc", field: "expression" },
+    "text.count": { keys: ["text"], command: "/textstats", field: "text" },
+    "json.validate": { keys: ["json"], command: "/jsoncheck", field: "json" },
+    "wikipedia.curated_lookup": { keys: ["language", "topic"], command: "/research" },
+  };
+  const definition = toolInputs[toolId];
+  if (!definition || !input || typeof input !== "object" || Array.isArray(input)
+    || Object.keys(input).sort().join(",") !== [...definition.keys].sort().join(",")) {
+    throw new Error("tool_input_invalid");
+  }
+
+  let commandText;
+  if (toolId === "wikipedia.curated_lookup") {
+    if (typeof input.language !== "string" || typeof input.topic !== "string"
+      || !/^[a-z]{2}$/.test(input.language) || !/^[a-z_]{2,40}$/.test(input.topic)) {
+      throw new Error("tool_input_invalid");
+    }
+    commandText = definition.command + " " + input.language + " | " + input.topic;
+  } else {
+    const value = input[definition.field];
+    if (typeof value !== "string") throw new Error("tool_input_invalid");
+    commandText = definition.command + " " + value;
+  }
+
+  const messages = [];
+  const message = {
+    userId,
+    chatId: userId,
+    isOwner: true,
+    updateId: Math.floor(nowMs) * 1000 + Math.floor(Math.random() * 1000),
+    text: commandText,
+  };
+  const result = await handleRegisteredToolCommand(env, message, {
+    fetch: deps.fetch,
+    sendMessage: async (_env, chatId, text) => {
+      if (chatId !== userId) throw new Error("tool_reply_destination_invalid");
+      messages.push(String(text));
+    },
+  }, nowMs, definition.command);
+
+  return {
+    status: result.status,
+    tool: toolId,
+    message: messages[0] || "",
+  };
+}
+
   if (command === "/tools-local") {
     const lines = [
       `Tool Registry ${TOOL_REGISTRY_VERSION}`,
