@@ -90,7 +90,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "textstats", description: "تحلیل آماری متن" },
   { command: "jsoncheck", description: "اعتبارسنجی ساختار JSON" },
   { command: "poll", description: "ساخت نظرسنجی خصوصی" },
-  { command: "post", description: "پیش‌نویس و انتشار تأییدشده در کانال فراسو" },
+  { command: "post", description: "انتشار مستقیم در کانال فراسو با دستور مالک" },
   { command: "chatgptconnect", description: "ساخت کد یک‌بارمصرف برای اتصال امن ChatGPT" },
   { command: "quiz", description: "ساخت آزمون کوتاه" },
   { command: "self", description: "مرکز یکپارچه Telegram Self" },
@@ -122,7 +122,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
 ];
 const OWNER_MENU_SHORTCUT_COMMANDS = new Set([
   "task", "tasks", "done", "memory", "memories", "forget",
-  "remind", "reminders", "cancelremind", "post", "biz", "bizpause",
+  "remind", "reminders", "cancelremind", "post", "chatgptconnect", "biz", "bizpause",
 ]);
 // Keep Telegram's everyday menu focused. The full owner catalogue remains available in the authenticated Mini App directory.
 const OWNER_BOT_COMMANDS = [
