@@ -1,4 +1,4 @@
-import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, encryptNativeTaskPayload, decryptNativeTaskPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
 import { listRegisteredTools } from "./tool_registry.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 
@@ -570,7 +570,7 @@ function requireNativeDatabase(env) {
 async function dashboardData(env) {
   const [taskRows, memoryRows, reminderRows] = await Promise.all([
     env.NATIVE_DB.prepare(
-      "SELECT task_id, title_ciphertext, created_at FROM native_tasks WHERE owner_scope = ? AND status = 'open' ORDER BY created_at DESC LIMIT 20",
+      "SELECT task_id, title_ciphertext, status, created_at, updated_at FROM native_tasks WHERE owner_scope = ? ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC LIMIT 100",
     ).bind(OWNER_SCOPE).all(),
     env.NATIVE_DB.prepare(
       "SELECT memory_id, content_ciphertext, created_at FROM native_memory_items WHERE owner_scope = ? ORDER BY created_at DESC LIMIT 20",
@@ -582,8 +582,10 @@ async function dashboardData(env) {
 
   const tasks = await Promise.all((taskRows?.results || []).map(async row => ({
     id: row.task_id,
-    title: await decryptConversationPayload(row.title_ciphertext, env.QUEUE_ENCRYPTION_KEY),
+    ...await decryptNativeTaskPayload(row.title_ciphertext, env.QUEUE_ENCRYPTION_KEY),
+    status: row.status === "done" ? "done" : "open",
     created_at: Number(row.created_at),
+    updated_at: Number(row.updated_at || row.created_at),
   })));
   const memories = await Promise.all((memoryRows?.results || []).map(async row => ({
     id: row.memory_id,
@@ -747,12 +749,32 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
-      if (Object.keys(parsed.value).sort().join(",") !== "title") return json({ error: "invalid_payload" }, 400);
-      const title = typeof parsed.value.title === "string" ? parsed.value.title.trim() : "";
-      if (!title || title.length > 200) return json({ error: "invalid_title" }, 400);
+      const input = parsed.value || {};
+      const keys = Object.keys(input).sort().join(",");
+      if (keys !== "title" && keys !== "category,due_at,priority,title") {
+        return json({ error: "invalid_payload" }, 400);
+      }
+      const title = typeof input.title === "string" ? input.title.trim() : "";
+      if (!title || title.length > 500) return json({ error: "invalid_title" }, 400);
+      const priority = input.priority === undefined ? "normal" : input.priority;
+      const category = input.category === undefined ? "other" : input.category;
+      if (!["low", "normal", "high"].includes(priority)) return json({ error: "invalid_priority" }, 400);
+      if (!["study", "project", "work", "personal", "other"].includes(category)) return json({ error: "invalid_category" }, 400);
+      let dueAt = null;
+      if (input.due_at !== undefined && input.due_at !== null && input.due_at !== "") {
+        if (typeof input.due_at !== "string" || !REMINDER_TIMESTAMP_PATTERN.test(input.due_at)) {
+          return json({ error: "invalid_due_at" }, 400);
+        }
+        const parsedDueAt = Date.parse(input.due_at);
+        if (!Number.isFinite(parsedDueAt)) return json({ error: "invalid_due_at" }, 400);
+        dueAt = Math.floor(parsedDueAt / 1000);
+      }
       const id = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
       const now = Math.floor(Date.now() / 1000);
-      const ciphertext = await encryptConversationPayload(title, env.QUEUE_ENCRYPTION_KEY);
+      const ciphertext = await encryptNativeTaskPayload(
+        { title, priority, category, due_at: dueAt },
+        env.QUEUE_ENCRYPTION_KEY,
+      );
       await env.NATIVE_DB.prepare(
         "INSERT INTO native_tasks (task_id, owner_scope, title_ciphertext, status, created_at, updated_at) VALUES (?, ?, ?, 'open', ?, ?)",
       ).bind(id, OWNER_SCOPE, ciphertext, now, now).run();
@@ -763,17 +785,46 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
     if (taskMatch) {
       if (request.method !== "PATCH") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
-      if (!parsed.ok || Object.keys(parsed.value || {}).sort().join(",") !== "status" || parsed.value.status !== "done") {
-        return json({ error: "invalid_payload" }, parsed.ok ? 400 : parsed.status);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      const input = parsed.value || {};
+      const keys = Object.keys(input).sort().join(",");
+      if (keys === "status") {
+        if (!["open", "done"].includes(input.status)) return json({ error: "invalid_status" }, 400);
+        const result = await env.NATIVE_DB.prepare(
+          "UPDATE native_tasks SET status = ?, updated_at = ? WHERE task_id = ? AND owner_scope = ?",
+        ).bind(input.status, Math.floor(Date.now() / 1000), taskMatch[1], OWNER_SCOPE).run();
+        if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
+        return json({ ok: true });
       }
-      const result = await env.NATIVE_DB.prepare(
-        "UPDATE native_tasks SET status = 'done', updated_at = ? WHERE task_id = ? AND owner_scope = ? AND status = 'open'",
-      ).bind(Math.floor(Date.now() / 1000), taskMatch[1], OWNER_SCOPE).run();
-      if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
+      if (keys !== "category,due_at,priority,title") return json({ error: "invalid_payload" }, 400);
+      const title = typeof input.title === "string" ? input.title.trim() : "";
+      if (!title || title.length > 500) return json({ error: "invalid_title" }, 400);
+      if (!["low", "normal", "high"].includes(input.priority)) return json({ error: "invalid_priority" }, 400);
+      if (!["study", "project", "work", "personal", "other"].includes(input.category)) return json({ error: "invalid_category" }, 400);
+      let dueAt = null;
+      if (input.due_at !== null && input.due_at !== "") {
+        if (typeof input.due_at !== "string" || !REMINDER_TIMESTAMP_PATTERN.test(input.due_at)) {
+          return json({ error: "invalid_due_at" }, 400);
+        }
+        const parsedDueAt = Date.parse(input.due_at);
+        if (!Number.isFinite(parsedDueAt)) return json({ error: "invalid_due_at" }, 400);
+        dueAt = Math.floor(parsedDueAt / 1000);
+      }
+      const exists = await env.NATIVE_DB.prepare(
+        "SELECT task_id FROM native_tasks WHERE task_id = ? AND owner_scope = ?",
+      ).bind(taskMatch[1], OWNER_SCOPE).first();
+      if (!exists) return json({ error: "not_found" }, 404);
+      const ciphertext = await encryptNativeTaskPayload(
+        { title, priority: input.priority, category: input.category, due_at: dueAt },
+        env.QUEUE_ENCRYPTION_KEY,
+      );
+      await env.NATIVE_DB.prepare(
+        "UPDATE native_tasks SET title_ciphertext = ?, updated_at = ? WHERE task_id = ? AND owner_scope = ?",
+      ).bind(ciphertext, Math.floor(Date.now() / 1000), taskMatch[1], OWNER_SCOPE).run();
       return json({ ok: true });
     }
 
-    if (path === "/mini-app/api/memories") {
+        if (path === "/mini-app/api/memories") {
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
