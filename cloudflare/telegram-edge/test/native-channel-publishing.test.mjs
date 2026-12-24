@@ -122,43 +122,25 @@ function dependencies(calls, overrides = {}) {
   };
 }
 
-test("owner can create encrypted Fraso draft and publish only after callback confirmation", async () => {
+test("owner /post publishes directly without an approval callback", async () => {
   const db = new ChannelDraftD1();
   const env = environment(db);
   const calls = [];
-  const deps = dependencies(calls);
+  const result = await handleNativeTelegramUpdate(env, ownerUpdate("/post سلام فراسو"), dependencies(calls));
 
-  const created = await handleNativeTelegramUpdate(env, ownerUpdate("/post سلام فراسو"), deps);
-  assert.equal(created.status, "post_draft_created");
+  assert.equal(result.status, "post_published");
+  assert.equal(result.messageId, 555);
   assert.equal(db.rows.size, 1);
   const row = [...db.rows.values()][0];
-  assert.equal(row.status, "pending");
+  assert.equal(row.status, "sent");
   assert.notEqual(row.payload_ciphertext, "سلام فراسو");
   assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "سلام فراسو");
 
-  const preview = calls.find((call) => call.kind === "reply" && call.markup?.inline_keyboard);
-  assert.ok(preview);
-  const confirmData = preview.markup.inline_keyboard[0][0].callback_data;
-  const callback = {
-    update_id: 7002,
-    callback_query: {
-      id: "callback-1",
-      data: confirmData,
-      from: { id: OWNER_ID },
-      message: { from: { is_bot: true }, chat: { id: OWNER_ID, type: "private" } },
-    },
-  };
-
-  const published = await handleNativeTelegramCallback(env, callback, deps);
-  assert.equal(published.status, "post_published");
-  assert.equal(row.status, "sent");
-  const channelSend = calls.find((call) => call.kind === "telegram" && call.method === "sendMessage");
+  const channelSend = calls.find(call => call.kind === "telegram" && call.method === "sendMessage");
   assert.equal(channelSend.params.chat_id, "@MR_SIAVASH_IR_CIA_BOT");
   assert.equal(channelSend.params.text, "سلام فراسو");
-
-  const repeated = await handleNativeTelegramCallback(env, callback, deps);
-  assert.equal(repeated.status, "post_draft_unavailable");
-  assert.equal(calls.filter((call) => call.kind === "telegram" && call.method === "sendMessage").length, 1);
+  assert.equal(calls.some(call => call.kind === "reply" && call.markup?.inline_keyboard), false);
+  assert.equal(calls.some(call => call.kind === "telegram" && call.method === "answerCallbackQuery"), false);
 });
 
 test("non-owner cannot create a Fraso post draft", async () => {

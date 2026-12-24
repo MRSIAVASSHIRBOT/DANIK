@@ -47,7 +47,7 @@ class MiniAppD1 {
         if (sql.includes("FROM native_channel_post_drafts WHERE post_id = ?")) {
           const row = db.channelDrafts.get(this.values[0]);
           if (!row) return null;
-          return { post_id: row.post_id, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
+          return { post_id: row.post_id, payload_ciphertext: row.payload_ciphertext, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
         }
         if (sql.includes("SELECT model_id FROM native_model_preferences")) return db.modelId ? { model_id: db.modelId } : null;
         if (sql.includes("SELECT response_style FROM native_owner_preferences")) return { response_style: db.responseStyle };
@@ -84,6 +84,27 @@ class MiniAppD1 {
         if (sql.includes("INSERT INTO native_channel_post_drafts")) {
           const [post_id, owner_scope, payload_ciphertext, expires_at, created_at, updated_at] = this.values;
           db.channelDrafts.set(post_id, { post_id, owner_scope, payload_ciphertext, status: "pending", telegram_message_id: null, expires_at, published_at: null, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("UPDATE native_channel_post_drafts SET status = 'sending'")) {
+          const [updated_at, post_id, owner_scope, now] = this.values;
+          const row = db.channelDrafts.get(post_id);
+          if (!row || row.owner_scope !== owner_scope || row.status !== "pending" || row.expires_at <= now) return { meta: { changes: 0 } };
+          row.status = "sending"; row.updated_at = updated_at;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("UPDATE native_channel_post_drafts SET status = 'sent'")) {
+          const [telegram_message_id, published_at, updated_at, post_id, owner_scope] = this.values;
+          const row = db.channelDrafts.get(post_id);
+          if (!row || row.owner_scope !== owner_scope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "sent"; row.telegram_message_id = telegram_message_id; row.published_at = published_at; row.updated_at = updated_at;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("UPDATE native_channel_post_drafts SET status = 'delivery_unknown'")) {
+          const [updated_at, post_id, owner_scope] = this.values;
+          const row = db.channelDrafts.get(post_id);
+          if (!row || row.owner_scope !== owner_scope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "delivery_unknown"; row.updated_at = updated_at;
           return { meta: { changes: 1 } };
         }
         if (sql.includes("INSERT INTO native_model_preferences")) { db.modelId = this.values[1]; return { meta: { changes: 1 } }; }
@@ -325,7 +346,7 @@ test("reports Local Bridge liveness without claiming HUB pairing", async () => {
 });
 
 
-test("Mini App Fraso Studio is owner-only and creates a Telegram-confirmed draft", async () => {
+test("Mini App Fraso Studio is owner-only and publishes directly without confirmation", async () => {
   const page = await buildMiniAppPage().text();
   assert.ok(page.includes("استودیوی انتشار فراسو"));
   assert.ok(page.includes("fraso-form"));
@@ -345,23 +366,23 @@ test("Mini App Fraso Studio is owner-only and creates a Telegram-confirmed draft
   };
   try {
     let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "پست آزمایشی فراسو" });
-    assert.equal(response.status, 201);
     const created = await response.json();
-    assert.equal(created.status, "post_draft_created");
-    assert.equal(created.confirmation, "telegram_owner");
+    assert.equal(response.status, 200, JSON.stringify({ created, telegramCalls }));
+    assert.equal(created.status, "post_published");
+    assert.equal(created.message_id, 555);
     const row = env.NATIVE_DB.channelDrafts.get(created.post_id);
     assert.ok(row);
-    assert.equal(row.status, "pending");
+    assert.equal(row.status, "sent");
     assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "پست آزمایشی فراسو");
-    const preview = telegramCalls.find(call => call.method === "sendMessage");
-    assert.ok(preview);
-    assert.equal(preview.params.chat_id, OWNER_ID);
-    assert.ok(preview.params.text.includes("پیش‌نمایش پست کانال فراسو"));
-    assert.equal(telegramCalls.some(call => call.method === "sendMessage" && call.params.chat_id === "@MR_SIAVASH_IR_CIA_BOT"), false);
+    const publication = telegramCalls.find(call => call.method === "sendMessage" && call.params.chat_id === "@MR_SIAVASH_IR_CIA_BOT");
+    assert.ok(publication);
+    assert.equal(publication.params.text, "پست آزمایشی فراسو");
+    assert.equal(telegramCalls.some(call => call.method === "sendMessage" && call.params.chat_id === OWNER_ID && String(call.params.text).includes("پیش‌نمایش پست کانال فراسو")), false);
     response = await call(env, "/mini-app/api/fraso/drafts/" + created.post_id);
     const status = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(status.status, "pending");
+    assert.equal(status.status, "sent");
+    assert.equal(status.telegramMessageId, 555);
   } finally {
     globalThis.fetch = originalFetch;
   }

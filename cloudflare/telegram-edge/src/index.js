@@ -1766,8 +1766,8 @@ async function handleExternalFrasoBridge(request, env, url) {
     }
     try {
       const result = await createFrasoPostDraftFromBridge(env, parsed.value.text);
-      if (result.status === "post_draft_created") {
-        return json({ ok: true, status: result.status, post_id: result.postId, confirmation: "telegram_owner" }, 201);
+      if (result.status === "post_published") {
+        return json({ ok: true, status: result.status, post_id: result.postId, message_id: result.messageId }, 200);
       }
       const statusCode = result.status === "invalid_post" ? 400
         : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
@@ -1775,7 +1775,7 @@ async function handleExternalFrasoBridge(request, env, url) {
         : 502;
       return json({ ok: false, status: result.status }, statusCode);
     } catch {
-      return json({ error: "draft_creation_failed" }, 502);
+      return json({ error: "publish_failed" }, 502);
     }
   }
 
