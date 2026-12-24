@@ -332,10 +332,10 @@ const chatgptPublishQueueSchema = await api(
   { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
 );
 const chatgptPublishQueueColumns = new Set((chatgptPublishQueueSchema?.[0]?.results || []).map((column) => column.name));
-if (["request_id", "wrapped_key", "iv", "ciphertext", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].some((column) => !chatgptPublishQueueColumns.has(column))) {
+if (["request_id", "mode", "payload_text", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].some((column) => !chatgptPublishQueueColumns.has(column))) {
   throw new Error("ChatGPT publish-queue schema verification failed; Worker deployment stopped safely.");
 }
-console.log("Native ChatGPT encrypted publish queue migration 0016 applied and verified on NATIVE_DB.");
+console.log("Native ChatGPT short-lived publish inbox migration 0016 applied and verified on NATIVE_DB.");
 
 
 
