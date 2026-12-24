@@ -209,6 +209,8 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /data-tool-form="text.count"/);
   assert.match(html, /data-tool-form="json.validate"/);
   assert.match(html, /data-tool-form="wikipedia.curated_lookup"/);
+  assert.match(html, /data-action="rename-session"/);
+  assert.match(html, /form\[data-session-rename\]/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
