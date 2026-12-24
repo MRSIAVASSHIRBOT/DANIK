@@ -1,7 +1,8 @@
 # Hybrid Contract v1 — EL_AI Consumer Notes
 
 **Component role:** Telegram transport, Telegram identity, command routing, and the scoped Hub API client.  
-**Canonical contract:** [MR_SIAVASH_HUB_AI — Hybrid Integration Contract v1](https://github.com/MRSIAVASSHIRBOT/MR_SIAVASH_HUB_AI/blob/main/contracts/hybrid/v1/manifest.json)
+**Canonical contract:** [MR_SIAVASH_HUB_AI — Hybrid Integration Contract v1](https://github.com/MRSIAVASSHIRBOT/KHERADVAR/blob/main/contracts/hybrid/v1/manifest.json)  
+**Contract lifecycle:** `proposed` — the canonical HUB manifest v1.3.0 is the source of truth; source-level compatibility does not constitute cross-project approval or live acceptance.
 
 ## Ownership
 
@@ -46,4 +47,4 @@ Request IDs are diagnostic metadata only. They do not grant permissions or provi
 
 ## Compatibility
 
-The Hub manifest is the source of truth for endpoint paths, methods, scopes, token lifetimes, and request bounds. Changes that alter authentication, scope meaning, ownership, or request/response semantics require a coordinated major-version migration. The Hub contract PR must merge before relying on its main-branch manifest URL.
+The canonical Hub manifest v1.3.0 is available on HUB `main` and currently declares lifecycle status `proposed`. This repository's pinned JSON fixture is an exact copy used for source-level route/scope compatibility checks; passing those tests does not constitute cross-project approval, live pairing acceptance, or production connectivity. The manifest remains authoritative for endpoint paths, methods, scopes, token lifetimes, and request bounds. Changes that alter authentication, scope meaning, ownership, or request/response semantics require a coordinated major-version migration. Treat the contract as non-approved until owner-scoped test-bot pairing, refresh/revocation/scope checks, representative read/task round-trip, and failure/recovery acceptance are recorded against named HUB and EL_AI revisions.
