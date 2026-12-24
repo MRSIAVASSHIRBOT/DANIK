@@ -176,7 +176,26 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .session-copy{min-width:0;display:grid;gap:3px}
 .session-copy b{font-size:11px;overflow-wrap:anywhere}
 .session-copy small{color:var(--muted);font-size:9px}
-.session-item .secondary{flex:none}
+
+.memory-form{display:grid;grid-template-columns:1fr;gap:11px}
+.memory-field{display:grid;gap:6px;min-width:0}
+.memory-field label{font-size:10px;color:var(--muted);font-weight:750}
+.memory-field textarea,.memory-field select,.memory-toolbar input,.memory-toolbar select{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.memory-field textarea{min-height:110px;resize:vertical;line-height:1.9}
+.memory-field textarea:focus,.memory-field select:focus,.memory-toolbar input:focus,.memory-toolbar select:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 25%,transparent);outline-offset:1px}
+.memory-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.memory-pin-control{display:flex;align-items:center;gap:8px;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--muted);font-size:10px;line-height:1.7}
+.memory-pin-control input{accent-color:var(--accent);width:16px;height:16px}
+.memory-form-actions{display:flex;gap:8px;flex-wrap:wrap}
+.memory-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px;margin-bottom:12px}
+.memory-summary{grid-column:1/-1;color:var(--muted);font-size:10px;padding:0 2px}
+.memory-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.memory-pill{display:inline-flex;align-items:center;min-height:23px;border:1px solid var(--line);border-radius:999px;padding:3px 8px;color:var(--muted);background:var(--surface);font-size:9px;font-weight:750}
+.memory-pill.pinned{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent-strong);background:var(--accent-soft)}
+.memory-card-content{white-space:pre-wrap;overflow-wrap:anywhere}
+.memory-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.memory-card-actions .secondary{min-height:34px;padding:7px 10px}
+\n.session-item .secondary{flex:none}
 .tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
 .tool-card{display:grid;gap:9px;min-width:0;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface-soft)}
 .tool-card p{color:var(--muted);font-size:10px;line-height:1.8;margin:0}
@@ -193,7 +212,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
-@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.task-fields{grid-template-columns:1fr}.task-toolbar{grid-template-columns:minmax(0,1fr)}.reminder-form{grid-template-columns:1fr}.reminder-form-actions{grid-column:auto}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
+@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.task-fields{grid-template-columns:1fr}.task-toolbar{grid-template-columns:minmax(0,1fr)}.memory-fields,.memory-toolbar{grid-template-columns:1fr}.reminder-form{grid-template-columns:1fr}.reminder-form-actions{grid-column:auto}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
 @media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -386,7 +405,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 "use strict";
 var tg=window.Telegram&&window.Telegram.WebApp;
 var initData=tg&&typeof tg.initData==="string"?tg.initData:"";
-var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false,editingTaskId:null,editingReminderId:null};
+var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false,editingTaskId:null,editingReminderId:null,editingMemoryId:null};
 var panels=["overview","tasks","memories","reminders","assistant","tools","commands","fraso"];
 var toastTimer=null;
 var connection=document.getElementById("connection");
@@ -439,7 +458,35 @@ function renderTasks(){
     card.appendChild(actions);root.appendChild(card);
   });
 }
-function renderMemories(){var root=document.getElementById("memory-list");root.replaceChildren();if(!state.memories.length){root.appendChild(makeEmpty("هنوز یادداشتی ذخیره نشده است."));return}state.memories.forEach(function(item){var card=element("article","item");card.appendChild(element("div","item-main",item.content));var meta=element("div","item-meta");meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));meta.appendChild(element("span","","رمزگذاری‌شده"));card.appendChild(meta);var actions=element("div","item-actions");var remove=element("button","secondary danger","حذف یادداشت");remove.type="button";remove.dataset.action="delete-memory";remove.dataset.id=item.id;actions.appendChild(remove);card.appendChild(actions);root.appendChild(card)})}
+function renderMemories(){
+  var root=document.getElementById("memory-list");root.replaceChildren();
+  var query=document.getElementById("memory-search").value.trim().toLocaleLowerCase();
+  var category=document.getElementById("memory-filter").value;
+  var categoryLabels={personal:"شخصی",study:"درس و یادگیری",project:"پروژه",preference:"ترجیحات",idea:"ایده",other:"متفرقه"};
+  var filtered=state.memories.filter(function(item){
+    return (category==="all"||item.category===category)&&(!query||item.content.toLocaleLowerCase().includes(query));
+  });
+  document.getElementById("memory-count-badge").textContent=state.memories.length+" یادداشت";
+  document.getElementById("memory-summary").textContent=filtered.length+" یادداشت از "+state.memories.length+" مورد";
+  if(!filtered.length){root.appendChild(makeEmpty(query?"یادداشتی با این جست‌وجو پیدا نشد.":"در این دسته یادداشتی وجود ندارد."));return}
+  filtered.forEach(function(item){
+    var card=element("article","item");
+    var badges=element("div","memory-badges");
+    badges.appendChild(element("span","memory-pill",categoryLabels[item.category]||"متفرقه"));
+    if(item.pinned)badges.appendChild(element("span","memory-pill pinned","📌 سنجاق‌شده"));
+    card.appendChild(badges);
+    card.appendChild(element("div","item-main memory-card-content",item.content));
+    var meta=element("div","item-meta");
+    meta.appendChild(element("span","","ثبت‌شده: "+localDate(item.created_at)));
+    meta.appendChild(element("span","","رمزگذاری‌شده"));
+    card.appendChild(meta);
+    var actions=element("div","memory-card-actions");
+    var edit=element("button","secondary","ویرایش");edit.type="button";edit.dataset.action="edit-memory";edit.dataset.id=item.id;actions.appendChild(edit);
+    var pin=element("button","secondary",item.pinned?"برداشتن سنجاق":"سنجاق یادداشت");pin.type="button";pin.dataset.action="toggle-memory-pin";pin.dataset.id=item.id;actions.appendChild(pin);
+    var remove=element("button","secondary danger","حذف");remove.type="button";remove.dataset.action="delete-memory";remove.dataset.id=item.id;actions.appendChild(remove);
+    card.appendChild(actions);root.appendChild(card);
+  });
+}
 function renderReminders(){
   var root=document.getElementById("reminder-list");root.replaceChildren();
   var query=document.getElementById("reminder-search").value.trim().toLocaleLowerCase();
@@ -645,7 +692,46 @@ document.getElementById("task-form").addEventListener("submit",async function(ev
 document.getElementById("task-cancel-edit").addEventListener("click",resetTaskForm);
 document.getElementById("task-search").addEventListener("input",renderTasks);
 document.getElementById("task-filter").addEventListener("change",renderTasks);
-document.getElementById("memory-form").addEventListener("submit",async function(event){event.preventDefault();var input=document.getElementById("memory-content");var content=input.value.trim();if(!content)return;try{await api("/mini-app/api/memories","POST",{content:content});input.value="";await refresh();showToast("یادداشت به‌صورت رمزگذاری‌شده ذخیره شد.")}catch(_){showToast("ذخیره یادداشت انجام نشد.")}});
+function resetMemoryForm(){
+  state.editingMemoryId=null;
+  document.getElementById("memory-form").reset();
+  document.getElementById("memory-category").value="other";
+  document.getElementById("memory-pinned").checked=false;
+  document.getElementById("memory-form-submit").textContent="ذخیره یادداشت";
+  document.getElementById("memory-cancel-edit").hidden=true;
+}
+function beginMemoryEdit(memoryId){
+  var item=state.memories.find(function(memory){return memory.id===memoryId});if(!item)return;
+  state.editingMemoryId=memoryId;
+  document.getElementById("memory-content").value=item.content;
+  document.getElementById("memory-category").value=item.category||"other";
+  document.getElementById("memory-pinned").checked=item.pinned===true;
+  document.getElementById("memory-form-submit").textContent="ذخیره تغییرات";
+  document.getElementById("memory-cancel-edit").hidden=false;
+  showPanel("memories");
+  document.getElementById("memory-content").focus();
+}
+document.getElementById("memory-form").addEventListener("submit",async function(event){
+  event.preventDefault();
+  var content=document.getElementById("memory-content").value.trim();
+  if(!content)return;
+  var editing=Boolean(state.editingMemoryId);var editingId=state.editingMemoryId;
+  var payload={
+    content:content,
+    category:document.getElementById("memory-category").value,
+    pinned:document.getElementById("memory-pinned").checked
+  };
+  var button=document.getElementById("memory-form-submit");button.disabled=true;
+  try{
+    if(editing)await api("/mini-app/api/memories/"+editingId,"PATCH",payload);
+    else await api("/mini-app/api/memories","POST",payload);
+    resetMemoryForm();await refresh();showToast(editing?"یادداشت ویرایش شد.":"یادداشت امن ذخیره شد.");
+  }catch(_){showToast("ذخیرهٔ یادداشت انجام نشد؛ متن یا دسته‌بندی را بررسی کن.")}
+  finally{button.disabled=false}
+});
+document.getElementById("memory-cancel-edit").addEventListener("click",resetMemoryForm);
+document.getElementById("memory-search").addEventListener("input",renderMemories);
+document.getElementById("memory-filter").addEventListener("change",renderMemories);
 function reminderDateInput(seconds){
   if(!seconds)return "";
   var value=new Date(Number(seconds)*1000);
@@ -691,6 +777,18 @@ document.addEventListener("click",async function(event){
   var action=button.dataset.action;var id=button.dataset.id;if(!id)return;
   if(action==="edit-task"){beginTaskEdit(id);return}
   if(action==="edit-reminder"){beginReminderEdit(id);return}
+  if(action==="edit-memory"){beginMemoryEdit(id);return}
+  if(action==="toggle-memory-pin"){
+    var memory=state.memories.find(function(item){return item.id===id});if(!memory)return;
+    button.disabled=true;
+    try{
+      await api("/mini-app/api/memories/"+id,"PATCH",{
+        content:memory.content,category:memory.category||"other",pinned:!memory.pinned
+      });
+      await refresh();showToast(memory.pinned?"سنجاق یادداشت برداشته شد.":"یادداشت سنجاق شد؛ در حافظهٔ دستیار اولویت می‌گیرد.");
+    }catch(_){button.disabled=false;showToast("تغییر وضعیت سنجاق انجام نشد.")}
+    return;
+  }
   if(action==="snooze-reminder"){
     var reminder=state.reminders.find(function(item){return item.id===id});if(!reminder)return;
     var minutes=Math.max(1,Math.min(525600,Number(button.dataset.minutes)||60));
