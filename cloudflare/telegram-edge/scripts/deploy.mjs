@@ -268,6 +268,33 @@ const channelPostColumns = await api(
 assertNativeChannelPostTable(channelPostColumns);
 console.log("Native channel-post migration 0013 applied and verified on NATIVE_DB.");
 
+const chatgptOAuthMigrationSql = readFileSync(resolve("native-migrations/0014_chatgpt_oauth.sql"), "utf8");
+if (!chatgptOAuthMigrationSql.trim()) throw new Error("ChatGPT OAuth migration is empty.");
+const chatgptOAuthMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: chatgptOAuthMigrationSql },
+);
+if (!Array.isArray(chatgptOAuthMigrationResult) || chatgptOAuthMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("ChatGPT OAuth migration did not complete successfully; Worker deployment stopped safely.");
+}
+for (const [tableName, requiredColumns] of [
+  ["native_chatgpt_oauth_login_codes", ["code_hash", "owner_scope", "expires_at", "consumed_at", "created_at"]],
+  ["native_chatgpt_oauth_authorization_codes", ["code_hash", "owner_scope", "client_id", "redirect_uri", "code_challenge", "resource", "scope", "expires_at", "consumed_at", "created_at"]],
+  ["native_chatgpt_oauth_attempt_limits", ["ip_hash", "window_start", "request_count"]],
+]) {
+  const schema = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: "PRAGMA table_info(" + tableName + ")" },
+  );
+  const columns = new Set((schema?.[0]?.results || []).map((column) => column.name));
+  if (requiredColumns.some((column) => !columns.has(column))) {
+    throw new Error("ChatGPT OAuth schema verification failed for " + tableName + "; Worker deployment stopped safely.");
+  }
+}
+console.log("Native ChatGPT OAuth migration 0014 applied and verified on NATIVE_DB.");
+
 
 
 const schedulesBefore = await api("GET", `${basePath}/schedules`);

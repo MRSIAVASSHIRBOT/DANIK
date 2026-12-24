@@ -296,8 +296,8 @@ test("returns the current command catalogue only to the authenticated owner", as
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.publicCommands.length, 10);
-  assert.equal(body.ownerCommands.length, 60);
-  for (const command of ["agents", "agent", "post", "devices", "deviceopen", "devicestatus", "winprocesses", "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker"]) {
+  assert.equal(body.ownerCommands.length, 61);
+  for (const command of ["agents", "agent", "post", "chatgptconnect", "devices", "deviceopen", "devicestatus", "winprocesses", "bizread", "bizsuggest", "bizsummarize", "biztranslate", "bizsticker"]) {
     assert.ok(body.ownerCommands.some(item => item.command === command));
   }
   assert.ok(body.publicCommands.some(item => item.command === "help"));
