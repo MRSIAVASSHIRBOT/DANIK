@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   decryptConversationPayload,
+  decryptNativeTaskPayload,
   handleNativeTelegramUpdate,
   runNativeScheduled,
 } from "../src/native.js";
@@ -168,7 +169,9 @@ test("creates, lists, and completes owner tasks with encrypted titles", async ()
   assert.equal((await handleNativeTelegramUpdate(env, update("/task تمرین پایتون"), deps)).status, "task_created");
   assert.equal(db.tasks.length, 1);
   assert.notEqual(db.tasks[0].title_ciphertext, "تمرین پایتون");
-  assert.equal(await decryptConversationPayload(db.tasks[0].title_ciphertext, KEY), "تمرین پایتون");
+  assert.deepEqual(await decryptNativeTaskPayload(db.tasks[0].title_ciphertext, KEY), {
+    title: "تمرین پایتون", priority: "normal", category: "other", due_at: null,
+  });
 
   assert.equal((await handleNativeTelegramUpdate(env, update("/tasks", 9002), deps)).status, "tasks_listed");
   assert.match(sent.at(-1), /تمرین پایتون/);
