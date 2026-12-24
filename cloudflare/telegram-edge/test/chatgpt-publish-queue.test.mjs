@@ -72,6 +72,17 @@ class QueueD1 {
         throw new Error("unexpected queue all query: " + sql);
       },
       async run() {
+        if (sql.startsWith("DELETE FROM native_chatgpt_publish_queue")) {
+          const [cutoff] = values;
+          let changes = 0;
+          for (const [id, row] of db.rows) {
+            if (["sent", "dry_run_ok", "delivery_unknown", "failed", "expired"].includes(row.status) && row.updated_at < cutoff) {
+              db.rows.delete(id);
+              changes++;
+            }
+          }
+          return { meta: { changes } };
+        }
         if (sql.includes("SET status = 'expired'")) {
           const [updatedAt, now] = values;
           let changes = 0;
