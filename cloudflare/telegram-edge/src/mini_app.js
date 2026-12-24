@@ -125,7 +125,7 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .reminder-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 .reminder-card-actions .secondary{min-height:34px;padding:7px 10px}
 .reminder-snooze-label{font-size:9px;color:var(--muted);margin:8px 0 0}
-\n.reminder-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+\n.reminder-form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end;gap:11px}
 .reminder-form button{align-self:flex-start}
 
 .task-form{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
