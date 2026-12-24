@@ -1,4 +1,5 @@
-import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { listRegisteredTools } from "./tool_registry.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 
 const OWNER_SCOPE = "owner";
@@ -125,6 +126,29 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .command-actions{display:flex;justify-content:flex-start;margin-top:8px}
 .command-toolbar .item-meta{margin:0}
 .filter-note{color:var(--muted);font-size:10px;line-height:1.8}
+
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
+.settings-card{display:grid;gap:10px;min-width:0}
+.settings-card h3,.tool-card h3{margin:0;font-size:13px;font-weight:850}
+.settings-card>label,.tool-card label,.session-create label{display:block;color:var(--muted);font-size:10px;font-weight:750}
+.settings-control,.session-create input,.tool-card input,.tool-card textarea,.tool-card select{width:100%;min-width:0;min-height:43px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.settings-control:focus,.session-create input:focus,.tool-card input:focus,.tool-card textarea:focus,.tool-card select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
+.session-card{grid-column:1/-1}
+.session-create{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.session-create label{grid-column:1/-1}
+.session-list{display:grid;gap:8px;margin-top:3px}.session-rename{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;width:100%}.session-rename input{min-width:0}
+.session-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.session-item.active{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--accent-soft)}
+.session-copy{min-width:0;display:grid;gap:3px}
+.session-copy b{font-size:11px;overflow-wrap:anywhere}
+.session-copy small{color:var(--muted);font-size:9px}
+.session-item .secondary{flex:none}
+.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
+.tool-card{display:grid;gap:9px;min-width:0;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface-soft)}
+.tool-card p{color:var(--muted);font-size:10px;line-height:1.8;margin:0}
+.tool-card textarea{min-height:92px;resize:vertical;line-height:1.8}
+.tool-output{min-height:48px;max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:11px;padding:10px;margin:0;background:var(--surface);color:var(--text);font:10px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace}
+
 #fraso-form{display:grid;gap:10px}
 #fraso-form label{font-size:10px;color:var(--muted);font-weight:750}
 #fraso-text{width:100%;min-height:180px;border:1px solid var(--line);background:var(--surface-soft);color:var(--text);border-radius:13px;padding:13px;resize:vertical;line-height:1.9;outline:none}
@@ -135,7 +159,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:820px){body{padding-left:14px;padding-right:14px}.app-shell{padding-top:13px}.workspace-grid{grid-template-columns:1fr}.sidebar{position:static;padding:11px}.sidebar-heading{padding:1px 5px 8px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}nav button{justify-content:flex-start;min-height:40px;padding:7px 8px;font-size:10px}.nav-icon{width:25px;height:25px}.sidebar-footer{display:none}.overview-grid{grid-template-columns:minmax(0,1fr) minmax(190px,.75fr)}}
-@media(max-width:620px){.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
+@media(max-width:620px){.settings-grid,.tool-grid{grid-template-columns:1fr}.session-card{grid-column:auto}.hero{grid-template-columns:minmax(0,1fr);padding:22px 20px}.hero-art{display:none}.metrics{gap:7px}.stat{gap:8px;padding:12px 9px}.stat-icon{width:30px;height:30px;border-radius:10px;font-size:14px}.stat b{font-size:20px}.stat span{font-size:9px}.overview-grid{grid-template-columns:1fr}.overview-side{display:grid;grid-template-columns:1fr 1fr;gap:9px}.connection-card{margin:0}.panel{padding:15px}.panel-badge{display:none}.command-list{grid-template-columns:1fr}}
 @media(max-width:430px){body{padding-left:11px;padding-right:11px}.topbar{align-items:flex-start}.topbar-meta{gap:6px}.topbar-action{padding:7px 8px;font-size:9px}.brand-mark{width:42px;height:42px}.brand-copy strong{font-size:15px}.brand-copy small{font-size:9px}.status{font-size:9px;padding:6px 8px}.hero{padding:20px 16px}.hero p{font-size:11px}.hero-button{flex:1;padding:9px 10px}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 3px;font-size:9px}.nav-icon{border:0;background:transparent;width:auto;height:auto;font-size:15px}.stat{flex-direction:column;align-items:flex-start;gap:7px}.stat b{font-size:19px}.item{padding:11px}.entry-form{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
@@ -168,6 +192,8 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
       <button id="tab-tasks" type="button" role="tab" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✓</span><span>کارها</span></button>
       <button id="tab-memories" type="button" role="tab" data-tab="memories" aria-controls="panel-memories" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">▤</span><span>یادداشت‌ها</span></button>
       <button id="tab-reminders" type="button" role="tab" data-tab="reminders" aria-controls="panel-reminders" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">◷</span><span>یادآورها</span></button>
+      <button id="tab-assistant" type="button" role="tab" data-tab="assistant" aria-controls="panel-assistant" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✧</span><span>دستیار هوشمند</span></button>
+      <button id="tab-tools" type="button" role="tab" data-tab="tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">⌘</span><span>ابزارها</span></button>
       <button id="tab-commands" type="button" role="tab" data-tab="commands" aria-controls="panel-commands" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">⌘</span><span>فرمان‌ها</span></button>
       <button id="tab-fraso" type="button" role="tab" data-tab="fraso" aria-controls="panel-fraso" aria-selected="false" tabindex="-1"><span class="nav-icon" aria-hidden="true">✦</span><span>استودیوی فراسو</span></button>
     </nav>
@@ -206,6 +232,80 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
       <div class="item-actions"><button class="secondary" id="refresh-fraso-status" type="button" disabled>به‌روزرسانی وضعیت</button></div>
       <p class="notice">پس از ساخت پیش‌نویس، ربات یک پیام خصوصی شامل پیش‌نمایش و دکمه‌های «تأیید و انتشار» و «لغو» می‌فرستد. تا وقتی تأیید نکنی، چیزی در کانال منتشر نمی‌شود.</p>
     </section>
+    <section class="panel" id="panel-assistant" role="tabpanel" aria-label="مرکز تنظیمات دستیار">
+      <div class="panel-head"><div><span class="panel-kicker">AI CONTROL CENTER</span><h2>مرکز تنظیمات دستیار</h2><p>مدل مجاز، سبک پاسخ‌گویی و نشست‌های گفت‌وگو را همین‌جا مدیریت کن.</p></div><span class="panel-badge">OWNER ONLY</span></div>
+      <div class="settings-grid">
+        <article class="surface-card settings-card">
+          <h3>مدل هوش مصنوعی</h3>
+          <label for="assistant-model">مدل فعال</label>
+          <select class="settings-control" id="assistant-model"><option value="">در حال دریافت مدل‌ها…</option></select>
+          <button class="primary" id="assistant-save-model" type="button">ذخیره مدل</button>
+          <p class="notice">فقط مدل‌هایی که برای این محیط مجاز شده‌اند نمایش داده می‌شوند.</p>
+        </article>
+        <article class="surface-card settings-card">
+          <h3>سبک پاسخ‌گویی</h3>
+          <label for="assistant-style">سبک موردنظر</label>
+          <select class="settings-control" id="assistant-style">
+            <option value="balanced">متعادل</option>
+            <option value="concise">کوتاه و مستقیم</option>
+            <option value="technical">فنی و تخصصی</option>
+          </select>
+          <button class="primary" id="assistant-save-style" type="button">ذخیره سبک</button>
+          <p class="notice">این تنظیم روی پاسخ‌های بعدی دستیار اعمال می‌شود.</p>
+        </article>
+        <article class="surface-card settings-card session-card">
+          <h3>نشست‌های گفت‌وگو</h3>
+          <p class="notice">برای موضوع‌های جداگانه، نشست مستقل بساز و بین آن‌ها جابه‌جا شو.</p>
+          <form id="assistant-session-form" class="session-create">
+            <label for="assistant-session-name">نام نشست جدید</label>
+            <input id="assistant-session-name" maxlength="48" required placeholder="مثلاً پژوهش هوش مصنوعی">
+            <button class="primary" type="submit">＋ ساخت و فعال‌سازی</button>
+          </form>
+          <div class="session-list" id="assistant-session-list"><div class="empty">نشست‌ها هنوز دریافت نشده‌اند.</div></div>
+        </article>
+      </div>
+      <p class="notice">حذف نشست و تاریخچه از این پنل ارائه نمی‌شود تا پاک‌شدن اطلاعات به‌صورت ناخواسته اتفاق نیفتد.</p>
+    </section>
+    <section class="panel" id="panel-tools" role="tabpanel" aria-label="مرکز ابزارهای کاربردی">
+      <div class="panel-head"><div><span class="panel-kicker">TOOL WORKSPACE</span><h2>مرکز ابزارهای کاربردی</h2><p>ابزارهای امن و محدود را اجرا کن و نتیجه را همین‌جا ببین؛ نیازی به حفظ فرمان‌ها نیست.</p></div><span class="panel-badge">AUDITED TOOLS</span></div>
+      <div class="tool-grid">
+        <form class="tool-card" data-tool-form="calculator.evaluate" data-output="calculator-output">
+          <h3>ماشین‌حساب امن</h3><p>عبارت ریاضی ساده با پرانتز و چهار عمل اصلی.</p>
+          <label for="calculator-expression">عبارت</label>
+          <input id="calculator-expression" maxlength="160" required placeholder="12 * (3 + 4)">
+          <button class="primary" type="submit">محاسبه</button>
+          <pre class="tool-output" id="calculator-output" aria-live="polite">نتیجه اینجا نمایش داده می‌شود.</pre>
+        </form>
+        <form class="tool-card" data-tool-form="text.count" data-output="textstats-output">
+          <h3>تحلیل ساختاری متن</h3><p>شمارش نویسه، واژه و خط؛ متن به سرویس بیرونی ارسال نمی‌شود.</p>
+          <label for="textstats-input">متن</label>
+          <textarea id="textstats-input" maxlength="1800" required placeholder="متن موردنظر را وارد کن…"></textarea>
+          <button class="primary" type="submit">تحلیل متن</button>
+          <pre class="tool-output" id="textstats-output" aria-live="polite">گزارش متن اینجا نمایش داده می‌شود.</pre>
+        </form>
+        <form class="tool-card" data-tool-form="json.validate" data-output="json-output">
+          <h3>اعتبارسنج JSON</h3><p>ساختار JSON بررسی می‌شود؛ محتوا اجرا نمی‌شود.</p>
+          <label for="json-input">محتوای JSON</label>
+          <textarea id="json-input" maxlength="3000" required placeholder='{"name":"DANIK","active":true}'></textarea>
+          <button class="primary" type="submit">بررسی JSON</button>
+          <pre class="tool-output" id="json-output" aria-live="polite">نتیجه اعتبارسنجی اینجا نمایش داده می‌شود.</pre>
+        </form>
+        <form class="tool-card" data-tool-form="wikipedia.curated_lookup" data-output="research-output">
+          <h3>پژوهش مقدماتی</h3><p>بازیابی فقط‌خواندنی از فهرست موضوع‌های آموزشی منتخب.</p>
+          <label for="research-language">زبان منبع</label>
+          <select id="research-language">
+            <option value="fa">فارسی</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option>
+          </select>
+          <label for="research-topic">موضوع</label>
+          <select id="research-topic">
+            <option value="python">پایتون</option><option value="software_engineering">مهندسی نرم‌افزار</option><option value="artificial_intelligence">هوش مصنوعی</option><option value="machine_learning">یادگیری ماشین</option><option value="computer_networking">شبکه‌های کامپیوتری</option><option value="linux">لینوکس</option><option value="mathematics">ریاضیات</option><option value="astronomy">نجوم</option><option value="geography">جغرافیا</option><option value="technical_english">زبان انگلیسی</option>
+          </select>
+          <button class="primary" type="submit">جست‌وجوی موضوع</button>
+          <pre class="tool-output" id="research-output" aria-live="polite">نتیجه همراه با پیوند منبع اینجا نمایش داده می‌شود.</pre>
+        </form>
+      </div>
+      <p class="notice" id="tools-registry-count">در حال بررسی رجیستری ابزارها…</p><p class="notice">ماشین‌حساب، تحلیل متن و اعتبارسنج JSON محلی و قطعی‌اند. پژوهش از یک فهرست محدود ویکی‌پدیا بازیابی می‌شود و به‌تنهایی راستی‌آزمایی علمی محسوب نمی‌شود.</p>
+    </section>
     <section class="panel" id="panel-commands" role="tabpanel" aria-label="فرمان‌های ربات">
       <div class="panel-head"><div><span class="panel-kicker">COMMAND DIRECTORY</span><h2>راهنمای فرمان‌ها</h2><p>فهرست کامل فرمان‌های مجاز را جست‌وجو کن؛ برای اجرا، فرمان را در گفت‌وگوی تلگرام بفرست.</p></div></div>
       <div class="command-toolbar"><input id="command-search" type="search" maxlength="80" placeholder="جست‌وجوی نام یا توضیح فرمان…" aria-label="جست‌وجوی فرمان‌ها"><div class="item-meta"><span id="commands-count">در حال دریافت فهرست…</span><span class="filter-note">فهرست بر اساس سطح دسترسی حساب نمایش داده می‌شود.</span></div></div>
@@ -222,8 +322,8 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
 "use strict";
 var tg=window.Telegram&&window.Telegram.WebApp;
 var initData=tg&&typeof tg.initData==="string"?tg.initData:"";
-var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null};
-var panels=["overview","tasks","memories","reminders","commands","fraso"];
+var state={tasks:[],memories:[],reminders:[],commands:[],commandsLoaded:false,bridgeHealth:null,frasoDraftId:null,assistant:null,tools:[],toolsLoaded:false};
+var panels=["overview","tasks","memories","reminders","assistant","tools","commands","fraso"];
 var toastTimer=null;
 var connection=document.getElementById("connection");
 function syncTheme(){var scheme=tg&&tg.colorScheme==="dark"?"dark":"light";document.documentElement.dataset.theme=scheme;var meta=document.querySelector("meta[name=theme-color]");if(meta)meta.setAttribute("content",scheme==="dark"?"#13121f":"#f6f5fb")}
@@ -243,13 +343,127 @@ function renderBridgeHealth(){var root=document.getElementById("bridge-health");
 async function refreshBridgeHealth(){var data=await api("/mini-app/api/connection","GET");state.bridgeHealth={local:data.local_bridge||null,hub:data.hub_pairing||null};renderBridgeHealth()}
 function renderCommands(){var root=document.getElementById("command-list");var query=document.getElementById("command-search").value.trim().toLocaleLowerCase();root.replaceChildren();var filtered=state.commands.filter(function(item){return ("/"+item.command+" "+item.description).toLocaleLowerCase().includes(query)});document.getElementById("commands-count").textContent=filtered.length+" از "+state.commands.length+" فرمان";if(!filtered.length){root.appendChild(makeEmpty(query?"فرمانی با این جست‌وجو پیدا نشد.":"فهرست فرمانی در دسترس نیست."));return}filtered.forEach(function(item){var card=element("article","command-card");var top=element("div","command-top");top.appendChild(element("code","command-name","/"+item.command));top.appendChild(element("span","command-scope",item.scope==="public"?"عمومی":"مالک"));card.appendChild(top);card.appendChild(element("div","command-description",item.description));var actions=element("div","command-actions");var copy=element("button","secondary","کپی فرمان");copy.type="button";copy.dataset.action="copy-command";copy.dataset.command=item.command;actions.appendChild(copy);card.appendChild(actions);root.appendChild(card)})}
 async function refreshCommands(){var data=await api("/mini-app/api/commands","GET");state.commands=(data.publicCommands||[]).map(function(item){return Object.assign({scope:"public"},item)}).concat((data.ownerCommands||[]).map(function(item){return Object.assign({scope:"owner"},item)}));state.commandsLoaded=true;renderCommands()}
+
+function renderAssistant(){
+  var model=document.getElementById("assistant-model");
+  var style=document.getElementById("assistant-style");
+  var sessions=document.getElementById("assistant-session-list");
+  if(!state.assistant){sessions.replaceChildren(makeEmpty("تنظیمات دستیار دریافت نشده است."));return}
+  model.replaceChildren();
+  var models=state.assistant.availableModels||[];
+  if(!models.length){model.appendChild(new Option("مدل مجاز پیکربندی نشده",""));model.disabled=true}
+  else{model.disabled=false;models.forEach(function(value){model.appendChild(new Option(value,value))})}
+  model.value=state.assistant.selectedModel||"";
+  style.value=state.assistant.responseStyle||"balanced";
+  sessions.replaceChildren();
+  var rows=state.assistant.sessions||[];
+  if(!rows.length){sessions.appendChild(makeEmpty("نشستی در دسترس نیست."));return}
+  rows.forEach(function(item){
+    var row=element("article","session-item"+(item.active?" active":""));
+    var copy=element("div","session-copy");
+    copy.appendChild(element("b", "", item.name));
+    copy.appendChild(element("small","",item.active?"نشست فعال":"شناسه: "+item.id));
+    row.appendChild(copy);
+    if(!item.active){
+      var use=element("button","secondary","فعال‌سازی");
+      use.type="button";use.dataset.action="use-session";use.dataset.sessionId=item.id;
+      row.appendChild(use);
+    }else row.appendChild(element("span","panel-badge","فعال"));
+    if(item.id!=="default"){
+      var rename=element("button","secondary","تغییر نام");
+      rename.type="button";rename.dataset.action="rename-session";rename.dataset.sessionId=item.id;
+      row.appendChild(rename);
+    }
+    sessions.appendChild(row);
+  });
+}
+async function refreshAssistant(){state.assistant=await api("/mini-app/api/assistant","GET");renderAssistant()}
+async function refreshTools(){var data=await api("/mini-app/api/tools","GET");state.tools=data.tools||[];state.toolsLoaded=true;document.getElementById("tools-registry-count").textContent=String(state.tools.length)+" ابزار ثبت‌شده و مجاز در دسترس است."}
+async function runToolForm(form){
+  var tool=form.dataset.toolForm;
+  var input={};
+  if(tool==="calculator.evaluate")input.expression=document.getElementById("calculator-expression").value;
+  else if(tool==="text.count")input.text=document.getElementById("textstats-input").value;
+  else if(tool==="json.validate")input.json=document.getElementById("json-input").value;
+  else if(tool==="wikipedia.curated_lookup"){input.language=document.getElementById("research-language").value;input.topic=document.getElementById("research-topic").value}
+  var output=document.getElementById(form.dataset.output);
+  var button=form.querySelector('button[type="submit"]');
+  button.disabled=true;output.textContent="در حال پردازش…";
+  try{
+    var result=await api("/mini-app/api/tools","POST",{tool:tool,input:input});
+    output.textContent=result.message||"ابزار اجرا شد، اما خروجی متنی دریافت نشد.";
+    showToast("ابزار با موفقیت اجرا شد.");
+    if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
+  }catch(error){
+    var messages={tool_input_invalid:"ساختار ورودی ابزار معتبر نیست.",tool_audit_unavailable:"سامانه ثبت و ممیزی ابزارها در دسترس نیست؛ ابزاری اجرا نشد.",tool_operation_failed:"اجرای ابزار ناموفق بود؛ جزئیات فنی در رابط نمایش داده نمی‌شود."};
+    output.textContent=messages[error&&error.message]||"اجرای ابزار ناموفق بود؛ ورودی یا اتصال را بررسی کن.";
+    showToast("ابزار اجرا نشد؛ ورودی یا اتصال را بررسی کن.");
+  }finally{button.disabled=false}
+}
+
 function render(){document.getElementById("task-count").textContent=String(state.tasks.length);document.getElementById("memory-count").textContent=String(state.memories.length);document.getElementById("reminder-count").textContent=String(state.reminders.length);renderTasks();renderMemories();renderReminders();renderOverview()}
 async function refresh(){var data=await api("/mini-app/api/dashboard","GET");state.tasks=data.tasks||[];state.memories=data.memories||[];state.reminders=data.reminders||[];render();connection.textContent="متصل به DANIK";connection.style.color="var(--ok)";refreshBridgeHealth().catch(function(){state.bridgeHealth=null;renderBridgeHealth()})}
+function loadPanelData(tab){if(tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد.")});if(tab==="assistant"&&!state.assistant)refreshAssistant().catch(function(){showToast("تنظیمات دستیار دریافت نشد.")});if(tab==="tools"&&!state.toolsLoaded)refreshTools().catch(function(){showToast("فهرست ابزارها دریافت نشد.")})}
 function setDateMinimum(){var value=new Date(Date.now()+60000);value.setMinutes(value.getMinutes()-value.getTimezoneOffset());document.getElementById("reminder-date").min=value.toISOString().slice(0,16)}
-document.querySelector("nav").addEventListener("click",function(event){var button=event.target.closest("button[data-tab]");if(!button)return;showPanel(button.dataset.tab);if(button.dataset.tab==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){document.getElementById("commands-count").textContent="دریافت فهرست ناموفق بود";showToast("فهرست فرمان‌ها دریافت نشد. اتصال را بررسی کن.")})});
-document.querySelector("nav[role=tablist]").addEventListener("keydown",function(event){var current=event.target.closest("button[data-tab]");if(!current)return;var index=panels.indexOf(current.dataset.tab);var next=index;if(event.key==="ArrowRight")next=(index+1)%panels.length;else if(event.key==="ArrowLeft")next=(index+panels.length-1)%panels.length;else if(event.key==="Home")next=0;else if(event.key==="End")next=panels.length-1;else return;event.preventDefault();var target=document.getElementById("tab-"+panels[next]);target.focus();showPanel(panels[next]);if(panels[next]==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")})});
-document.getElementById("refresh-workspace").addEventListener("click",async function(){var button=this;button.disabled=true;try{await refresh();if(state.commandsLoaded)await refreshCommands();showToast("اطلاعات به‌روز شد.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("به‌روزرسانی انجام نشد؛ اتصال را بررسی کن.")}finally{button.disabled=false}});
-document.querySelectorAll("[data-open-tab]").forEach(function(button){button.addEventListener("click",function(){var name=button.getAttribute("data-open-tab");showPanel(name);if(name==="commands"&&!state.commandsLoaded)refreshCommands().catch(function(){showToast("فهرست فرمان‌ها دریافت نشد.")});if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")})});
+document.querySelector("nav").addEventListener("click",function(event){var button=event.target.closest("button[data-tab]");if(!button)return;var tab=button.dataset.tab;showPanel(tab);loadPanelData(tab)});
+document.querySelector("nav[role=tablist]").addEventListener("keydown",function(event){var current=event.target.closest("button[data-tab]");if(!current)return;var index=panels.indexOf(current.dataset.tab);var next=index;if(event.key==="ArrowRight")next=(index+1)%panels.length;else if(event.key==="ArrowLeft")next=(index+panels.length-1)%panels.length;else if(event.key==="Home")next=0;else if(event.key==="End")next=panels.length-1;else return;event.preventDefault();var target=document.getElementById("tab-"+panels[next]);target.focus();showPanel(panels[next]);loadPanelData(panels[next])});
+document.getElementById("refresh-workspace").addEventListener("click",async function(){var button=this;button.disabled=true;try{await refresh();if(state.commandsLoaded)await refreshCommands();if(state.assistant)await refreshAssistant();if(state.toolsLoaded)await refreshTools();showToast("اطلاعات به‌روز شد.");if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")}catch(_){showToast("به‌روزرسانی انجام نشد؛ اتصال را بررسی کن.")}finally{button.disabled=false}});
+document.querySelectorAll("[data-open-tab]").forEach(function(button){button.addEventListener("click",function(){var name=button.getAttribute("data-open-tab");showPanel(name);loadPanelData(name);if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")})});
+
+document.getElementById("assistant-save-model").addEventListener("click",async function(){
+  var button=this;var value=document.getElementById("assistant-model").value;
+  if(!value){showToast("مدل مجازی برای انتخاب وجود ندارد.");return}
+  button.disabled=true;
+  try{state.assistant=await api("/mini-app/api/assistant","POST",{action:"model",value:value});renderAssistant();showToast("مدل دستیار تغییر کرد.")}
+  catch(_){showToast("ذخیره مدل انجام نشد.")}
+  finally{button.disabled=false}
+});
+document.getElementById("assistant-save-style").addEventListener("click",async function(){
+  var button=this;var value=document.getElementById("assistant-style").value;button.disabled=true;
+  try{state.assistant=await api("/mini-app/api/assistant","POST",{action:"style",value:value});renderAssistant();showToast("سبک پاسخ‌گویی ذخیره شد.")}
+  catch(_){showToast("ذخیره سبک پاسخ‌گویی انجام نشد.")}
+  finally{button.disabled=false}
+});
+document.getElementById("assistant-session-form").addEventListener("submit",async function(event){
+  event.preventDefault();var input=document.getElementById("assistant-session-name");var value=input.value.trim();if(!value)return;
+  var button=this.querySelector('button[type="submit"]');button.disabled=true;
+  try{state.assistant=await api("/mini-app/api/assistant","POST",{action:"session.create",value:value});input.value="";renderAssistant();showToast("نشست ساخته و فعال شد.")}
+  catch(error){showToast(error&&error.message==="owner_assistant_session_limit"?"به سقف تعداد نشست‌ها رسیده‌ای.":"ساخت نشست انجام نشد.")}
+  finally{button.disabled=false}
+});
+document.addEventListener("click",async function(event){
+  var rename=event.target.closest('button[data-action="rename-session"]');
+  if(rename){
+    var sessionId=rename.dataset.sessionId;
+    var current=(state.assistant.sessions||[]).find(function(item){return item.id===sessionId;});
+    if(!current)return;
+    var row=rename.closest(".session-item");row.replaceChildren();
+    var form=element("form","session-rename");form.dataset.sessionRename="true";form.dataset.sessionId=sessionId;
+    var field=element("input","settings-control");field.type="text";field.maxLength=48;field.required=true;field.value=current.name;field.setAttribute("aria-label","نام جدید نشست");
+    var save=element("button","primary","ذخیره");save.type="submit";
+    var cancel=element("button","secondary","انصراف");cancel.type="button";cancel.dataset.action="cancel-session-rename";
+    form.appendChild(field);form.appendChild(save);form.appendChild(cancel);row.appendChild(form);field.focus();return;
+  }
+  var cancel=event.target.closest('button[data-action="cancel-session-rename"]');
+  if(cancel){renderAssistant();return}
+  var button=event.target.closest('button[data-action="use-session"]');if(!button)return;
+  button.disabled=true;
+  try{state.assistant=await api("/mini-app/api/assistant","POST",{action:"session.use",value:button.dataset.sessionId});renderAssistant();showToast("نشست گفت‌وگو تغییر کرد.")}
+  catch(_){showToast("تغییر نشست انجام نشد.")}
+  finally{button.disabled=false}
+});
+document.addEventListener("submit",async function(event){
+  var form=event.target.closest('form[data-session-rename]');if(!form)return;
+  event.preventDefault();
+  var field=form.querySelector("input");var name=field.value.trim();if(!name)return;
+  var save=form.querySelector('button[type="submit"]');save.disabled=true;
+  try{
+    state.assistant=await api("/mini-app/api/assistant","POST",{action:"session.rename",session_id:form.dataset.sessionId,name:name});
+    renderAssistant();showToast("نام نشست تغییر کرد.");
+  }catch(_){showToast("تغییر نام نشست انجام نشد.");save.disabled=false}
+});
+document.querySelectorAll("form[data-tool-form]").forEach(function(form){form.addEventListener("submit",function(event){event.preventDefault();runToolForm(form)})});
+
 document.getElementById("command-search").addEventListener("input",renderCommands);
 document.getElementById("fraso-text").addEventListener("input",function(){document.getElementById("fraso-character-count").textContent=String(this.value.length)+" / ۳۸۰۰"});
 async function refreshFrasoStatus(){if(!state.frasoDraftId)return;var data=await api("/mini-app/api/fraso/drafts/"+encodeURIComponent(state.frasoDraftId),"GET");var root=document.getElementById("fraso-status");root.replaceChildren();var labels={pending:"پیش‌نویس در انتظار تأیید تلگرامی است.",sending:"در حال ارسال…",sent:"پست با موفقیت در کانال منتشر شده است.",cancelled:"پیش‌نویس لغو شده است.",delivery_unknown:"نتیجه ارسال قطعی نیست؛ کانال را بررسی کن و دوباره ارسال نکن.",unknown:"وضعیت پیش‌نویس مشخص نیست."};root.appendChild(element("div","item-main",labels[data.status]||labels.unknown));var details=[];if(data.telegramMessageId)details.push("شناسه پیام: "+data.telegramMessageId);if(data.expiresAt&&data.status==="pending")details.push("اعتبار تا: "+localDate(data.expiresAt));if(data.publishedAt)details.push("زمان انتشار: "+localDate(data.publishedAt));root.appendChild(element("div","item-meta",details.join(" · ")||"شناسه پیش‌نویس: "+state.frasoDraftId));}
@@ -401,6 +615,67 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
     if (path === "/mini-app/api/commands") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
       return json({ ok: true, publicCommands: PUBLIC_BOT_COMMANDS, ownerCommands: OWNER_ONLY_BOT_COMMANDS });
+    }
+
+    if (path === "/mini-app/api/assistant") {
+      if (request.method === "GET") {
+        return json({ ok: true, ...await getMiniAppOwnerAssistantSettings(env) });
+      }
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      try {
+        return json({ ok: true, ...await updateMiniAppOwnerAssistantSettings(env, parsed.value) });
+      } catch (error) {
+        const requestedCode = typeof error?.message === "string" ? error.message : "";
+        const allowedCodes = new Set([
+          "owner_assistant_storage_unavailable",
+          "owner_assistant_session_not_found",
+          "owner_assistant_session_limit",
+          "owner_assistant_model_not_allowed",
+          "owner_assistant_style_not_allowed",
+          "owner_assistant_session_name_invalid",
+          "owner_assistant_session_id_invalid",
+          "owner_assistant_session_rename_invalid",
+          "owner_assistant_action_not_allowed",
+          "owner_assistant_input_invalid",
+        ]);
+        const code = allowedCodes.has(requestedCode) ? requestedCode : "owner_assistant_operation_failed";
+        const status = code === "owner_assistant_storage_unavailable" ? 503
+          : code === "owner_assistant_session_not_found" ? 404
+          : code === "owner_assistant_session_limit" ? 409
+          : 400;
+        return json({ error: code }, status);
+      }
+    }
+
+    if (path === "/mini-app/api/tools") {
+      if (request.method === "GET") return json({ ok: true, tools: listRegisteredTools() });
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      if (Object.keys(parsed.value).sort().join(",") !== "input,tool"
+        || typeof parsed.value.tool !== "string") return json({ error: "invalid_payload" }, 400);
+      try {
+        const result = await runNativeMiniAppTool(
+          env,
+          session.userId,
+          parsed.value.tool,
+          parsed.value.input,
+          Date.now(),
+        );
+        const status = result.status === "tool_completed" ? 200
+          : result.status === "tool_rate_limited" || result.status === "global_rate_limited" ? 429
+          : result.status === "tool_audit_unavailable" ? 503
+          : 400;
+        return json({ ok: result.status === "tool_completed", ...result }, status);
+      } catch (error) {
+        const requestedCode = typeof error?.message === "string" ? error.message : "";
+        const code = ["owner_only", "tool_input_invalid", "tool_audit_unavailable"].includes(requestedCode)
+          ? requestedCode : "tool_operation_failed";
+        const status = code === "tool_audit_unavailable" ? 503 : 400;
+        return json({ error: code }, status);
+      }
     }
     if (path === "/mini-app/api/connection") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);

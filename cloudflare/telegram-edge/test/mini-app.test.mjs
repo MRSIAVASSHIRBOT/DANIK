@@ -26,7 +26,18 @@ function initData(userId = OWNER_ID) {
 }
 
 class MiniAppD1 {
-  constructor() { this.tasks = []; this.memories = []; this.reminders = []; this.channelDrafts = new Map(); }
+  constructor() {
+    this.tasks = [];
+    this.memories = [];
+    this.reminders = [];
+    this.channelDrafts = new Map();
+    this.sessions = new Map([["default", { session_id: "default", owner_scope: "owner", name: "گفت‌وگوی اصلی", created_at: 0, updated_at: 0 }]]);
+    this.activeSessionId = "default";
+    this.modelId = null;
+    this.responseStyle = "balanced";
+    this.toolAudits = [];
+    this.rateLimits = new Map();
+  }
   prepare(sql) {
     const db = this;
     return {
@@ -38,18 +49,56 @@ class MiniAppD1 {
           if (!row) return null;
           return { post_id: row.post_id, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
         }
+        if (sql.includes("SELECT model_id FROM native_model_preferences")) return db.modelId ? { model_id: db.modelId } : null;
+        if (sql.includes("SELECT response_style FROM native_owner_preferences")) return { response_style: db.responseStyle };
+        if (sql.includes("SELECT active_session_id FROM native_owner_session_state")) return { active_session_id: db.activeSessionId };
+        if (sql.includes("SELECT session_id FROM native_conversation_sessions")) {
+          const row = db.sessions.get(this.values[1]);
+          return row && this.values[0] === "owner" ? { session_id: row.session_id } : null;
+        }
+        if (sql.includes("SELECT 1 FROM native_tool_audit")) return { ready: true };
+        if (sql.includes("INSERT INTO native_rate_limits")) {
+          const [scope, windowStart] = this.values;
+          const previous = db.rateLimits.get(scope);
+          const next = !previous || previous.window_start !== windowStart
+            ? { window_start: windowStart, request_count: 1 }
+            : { window_start: windowStart, request_count: previous.request_count + 1 };
+          db.rateLimits.set(scope, next);
+          return { request_count: next.request_count };
+        }
         throw new Error("unexpected first query: " + sql);
       },
       async all() {
         if (sql.includes("FROM native_tasks")) return { results: db.tasks.filter(row => row.owner_scope === "owner" && row.status === "open").slice(0, 20) };
         if (sql.includes("FROM native_memory_items")) return { results: db.memories.filter(row => row.owner_scope === "owner").slice(0, 20) };
         if (sql.includes("FROM native_reminders")) return { results: db.reminders.filter(row => row.owner_scope === "owner" && row.status === "pending").slice(0, 20) };
+        if (sql.includes("FROM native_conversation_sessions")) return { results: [...db.sessions.values()].map(row => ({ ...row })) };
         throw new Error("unexpected all query: " + sql);
       },
       async run() {
         if (sql.includes("INSERT INTO native_channel_post_drafts")) {
           const [post_id, owner_scope, payload_ciphertext, expires_at, created_at, updated_at] = this.values;
           db.channelDrafts.set(post_id, { post_id, owner_scope, payload_ciphertext, status: "pending", telegram_message_id: null, expires_at, published_at: null, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("INSERT INTO native_model_preferences")) { db.modelId = this.values[1]; return { meta: { changes: 1 } }; }
+        if (sql.includes("INSERT INTO native_owner_preferences")) { db.responseStyle = this.values[1]; return { meta: { changes: 1 } }; }
+        if (sql.includes("INSERT INTO native_conversation_sessions")) {
+          const [session_id, owner_scope, name, created_at, updated_at] = this.values;
+          db.sessions.set(session_id, { session_id, owner_scope, name, created_at, updated_at });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("INSERT INTO native_owner_session_state")) { db.activeSessionId = this.values[1]; return { meta: { changes: 1 } }; }
+        if (sql.includes("UPDATE native_conversation_sessions SET name")) {
+          const [name, updated_at, scope, sessionId] = this.values;
+          const row = db.sessions.get(sessionId);
+          if (!row || scope !== "owner") return { meta: { changes: 0 } };
+          row.name = name; row.updated_at = updated_at;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("INSERT INTO native_tool_audit")) {
+          const [owner_scope, update_id, tool_id, status, duration_ms, created_at] = this.values;
+          db.toolAudits.push({ owner_scope, update_id, tool_id, status, duration_ms, created_at });
           return { meta: { changes: 1 } };
         }
         if (sql.includes("INSERT INTO native_tasks")) {
@@ -112,6 +161,8 @@ function createEnv() {
   return {
     TELEGRAM_BOT_TOKEN: BOT_TOKEN,
     ALLOWED_TELEGRAM_USER_ID: String(OWNER_ID),
+    AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
+    AI_ALLOWED_MODELS: "@cf/meta/llama-3.1-8b-instruct-fast,@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     FRASO_CHANNEL_ID: "@MR_SIAVASH_IR_CIA_BOT",
     QUEUE_ENCRYPTION_KEY: KEY,
     NATIVE_DB: new MiniAppD1(),
@@ -150,6 +201,16 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /aria-selected="true"/);
   assert.match(html, /nav button\[aria-selected="true"\]/);
   assert.match(html, /id="tab-overview"/);
+  assert.match(html, /id="tab-assistant"/);
+  assert.match(html, /id="panel-assistant"/);
+  assert.match(html, /id="tab-tools"/);
+  assert.match(html, /id="panel-tools"/);
+  assert.match(html, /data-tool-form="calculator.evaluate"/);
+  assert.match(html, /data-tool-form="text.count"/);
+  assert.match(html, /data-tool-form="json.validate"/);
+  assert.match(html, /data-tool-form="wikipedia.curated_lookup"/);
+  assert.match(html, /data-action="rename-session"/);
+  assert.match(html, /form\[data-session-rename\]/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
@@ -275,6 +336,102 @@ test("Mini App Fraso endpoint rejects non-owner and invalid text", async () => {
   response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: " " });
   assert.equal(response.status, 400);
 });
+test("loads and updates owner assistant settings and safe sessions", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/assistant");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.selectedModel, "@cf/meta/llama-3.1-8b-instruct-fast");
+  assert.deepEqual(body.availableModels, [
+    "@cf/meta/llama-3.1-8b-instruct-fast",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  ]);
+  assert.equal(body.responseStyle, "balanced");
+  assert.equal(body.activeSessionId, "default");
+  assert.equal(body.sessions.length, 1);
+
+  response = await call(env, "/mini-app/api/assistant", "POST", {
+    action: "model", value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.selectedModel, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "style", value: "concise" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.responseStyle, "concise");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.create", value: "پژوهش شبکه" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  const created = body.sessions.find(item => item.name === "پژوهش شبکه");
+  assert.ok(created);
+  assert.equal(body.activeSessionId, created.id);
+  assert.equal(created.active, true);
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.rename", session_id: created.id, name: "مطالعه شبکه" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.ok(body.sessions.some(item => item.id === created.id && item.name === "مطالعه شبکه"));
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.use", value: "default" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.activeSessionId, "default");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "model", value: "unapproved/model" });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.delete", value: created.id });
+  assert.equal(response.status, 400);
+  const denied = await call(env, "/mini-app/api/assistant", "GET", undefined, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
+test("runs only audited registered tools through the owner Mini App", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/tools");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.tools.map(item => item.id), [
+    "calculator.evaluate", "text.count", "json.validate", "wikipedia.curated_lookup",
+  ]);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "calculator.evaluate", input: { expression: "12 * (3 + 4)" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.status, "tool_completed");
+  assert.match(body.message, /84/);
+  assert.equal(env.NATIVE_DB.toolAudits.length, 1);
+  assert.equal(env.NATIVE_DB.toolAudits[0].tool_id, "calculator.evaluate");
+  assert.equal(env.NATIVE_DB.toolAudits[0].status, "succeeded");
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "text.count", input: { text: "سلام دنیک\nپایتون" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.message, /واژه‌ها: 3/);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "json.validate", input: { json: "{\"ok\":true}" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.message, /معتبر است/);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "shell.execute", input: { command: "echo unsafe" },
+  });
+  assert.equal(response.status, 400);
+  const denied = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "calculator.evaluate", input: { expression: "1+1" },
+  }, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;
