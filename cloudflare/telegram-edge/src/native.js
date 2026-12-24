@@ -4899,6 +4899,154 @@ export async function getFrasoPostDraftStatus(env, postId) {
   };
 }
 
+
+const CHATGPT_PUBLISH_QUEUE_BATCH_SIZE = 5;
+
+function decodeChatGPTPublishBase64Url(value, maximumLength) {
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.length > maximumLength ||
+    !/^[A-Za-z0-9_-]+$/.test(value)
+  ) {
+    throw new Error("chatgpt_publish_encoding_invalid");
+  }
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+async function decryptChatGPTPublishEnvelope(row, env) {
+  const encodedPrivateKey = env?.CHATGPT_PUBLISH_PRIVATE_JWK;
+  if (typeof encodedPrivateKey !== "string" || encodedPrivateKey.length > 6000) {
+    throw new Error("chatgpt_publish_key_unavailable");
+  }
+
+  let privateJwk;
+  try {
+    privateJwk = JSON.parse(encodedPrivateKey);
+  } catch {
+    throw new Error("chatgpt_publish_key_invalid");
+  }
+  if (!privateJwk || privateJwk.kty !== "RSA" || !privateJwk.d) {
+    throw new Error("chatgpt_publish_key_invalid");
+  }
+
+  const wrappedKey = decodeChatGPTPublishBase64Url(row?.wrapped_key, 1024);
+  const iv = decodeChatGPTPublishBase64Url(row?.iv, 24);
+  const ciphertext = decodeChatGPTPublishBase64Url(row?.ciphertext, 26000);
+  if (wrappedKey.length < 256 || wrappedKey.length > 512 || iv.length !== 12 || ciphertext.length < 16 || ciphertext.length > 20000) {
+    throw new Error("chatgpt_publish_payload_invalid");
+  }
+
+  const rsaKey = await crypto.subtle.importKey(
+    "jwk",
+    privateJwk,
+    { name: "RSA-OAEP", hash: "SHA-256" },
+    false,
+    ["decrypt"],
+  );
+  const rawAesKey = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, rsaKey, wrappedKey);
+  if (rawAesKey.byteLength !== 32) throw new Error("chatgpt_publish_aes_key_invalid");
+
+  const aesKey = await crypto.subtle.importKey("raw", rawAesKey, { name: "AES-GCM" }, false, ["decrypt"]);
+  const cleartext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv, tagLength: 128 },
+    aesKey,
+    ciphertext,
+  );
+  const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(cleartext));
+  if (
+    !payload ||
+    Object.keys(payload).sort().join(",") !== "mode,text,version" ||
+    payload.version !== 1 ||
+    !["publish", "dry_run"].includes(payload.mode) ||
+    typeof payload.text !== "string" ||
+    !payload.text.trim() ||
+    payload.text.length > 3800
+  ) {
+    throw new Error("chatgpt_publish_payload_invalid");
+  }
+  return payload;
+}
+
+async function finishChatGPTPublishQueueItem(db, requestId, status, resultCode, messageId, nowSeconds) {
+  await db.prepare(
+    "UPDATE native_chatgpt_publish_queue SET status = ?, result_code = ?, telegram_message_id = ?, updated_at = ? WHERE request_id = ? AND status = 'processing'",
+  ).bind(status, resultCode, messageId, nowSeconds, requestId).run();
+}
+
+export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps = {}) {
+  const db = env?.NATIVE_DB;
+  if (!db || typeof db.prepare !== "function" || typeof env?.CHATGPT_PUBLISH_PRIVATE_JWK !== "string") {
+    return { status: "not_configured", processed: 0, results: [] };
+  }
+
+  const nowSeconds = Math.floor(nowMs / 1000);
+  await db.prepare(
+    "UPDATE native_chatgpt_publish_queue SET status = 'expired', result_code = 'request_expired', updated_at = ? WHERE status = 'pending' AND expires_at <= ?",
+  ).bind(nowSeconds, nowSeconds).run();
+  await db.prepare(
+    "UPDATE native_chatgpt_publish_queue SET status = 'delivery_unknown', result_code = 'worker_interrupted', updated_at = ? WHERE status = 'processing' AND updated_at < ?",
+  ).bind(nowSeconds, nowSeconds - 120).run();
+
+  const due = await db.prepare(
+    "SELECT request_id, wrapped_key, iv, ciphertext, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
+  ).bind(nowSeconds, CHATGPT_PUBLISH_QUEUE_BATCH_SIZE).all();
+  const rows = Array.isArray(due?.results) ? due.results : [];
+  const results = [];
+
+  for (const row of rows) {
+    const claim = await db.prepare(
+      "UPDATE native_chatgpt_publish_queue SET status = 'processing', updated_at = ? WHERE request_id = ? AND status = 'pending' AND expires_at > ?",
+    ).bind(nowSeconds, row.request_id, nowSeconds).run();
+    if (Number(claim?.meta?.changes || 0) !== 1) continue;
+
+    let envelope;
+    try {
+      envelope = await decryptChatGPTPublishEnvelope(row, env);
+    } catch {
+      await finishChatGPTPublishQueueItem(db, row.request_id, "failed", "invalid_envelope", null, nowSeconds);
+      results.push({ requestId: row.request_id, status: "failed" });
+      continue;
+    }
+
+    if (envelope.mode === "dry_run") {
+      await finishChatGPTPublishQueueItem(db, row.request_id, "dry_run_ok", "dry_run_validated", null, nowSeconds);
+      results.push({ requestId: row.request_id, status: "dry_run_ok" });
+      continue;
+    }
+
+    try {
+      const publisher = typeof deps.publish === "function" ? deps.publish : createFrasoPostDraftFromBridge;
+      const publisherDeps = deps.publishDeps && typeof deps.publishDeps === "object" ? deps.publishDeps : deps;
+      const published = await publisher(env, envelope.text, publisherDeps);
+      const rawMessageId = Number(published?.messageId);
+      const messageId = Number.isSafeInteger(rawMessageId) && rawMessageId > 0 ? rawMessageId : null;
+
+      if (published?.status === "post_published") {
+        await finishChatGPTPublishQueueItem(db, row.request_id, "sent", "post_published", messageId, nowSeconds);
+        results.push({ requestId: row.request_id, status: "sent", messageId });
+      } else if (["post_delivery_unknown", "delivery_unknown", "not_configured"].includes(published?.status)) {
+        await finishChatGPTPublishQueueItem(db, row.request_id, "delivery_unknown", published.status, messageId, nowSeconds);
+        results.push({ requestId: row.request_id, status: "delivery_unknown" });
+      } else {
+        const resultCode = /^[a-z0-9_]{1,64}$/.test(String(published?.status || ""))
+          ? String(published.status)
+          : "publish_failed";
+        await finishChatGPTPublishQueueItem(db, row.request_id, "failed", resultCode, null, nowSeconds);
+        results.push({ requestId: row.request_id, status: "failed" });
+      }
+    } catch {
+      await finishChatGPTPublishQueueItem(db, row.request_id, "delivery_unknown", "publisher_exception", null, nowSeconds);
+      results.push({ requestId: row.request_id, status: "delivery_unknown" });
+    }
+  }
+
+  return { status: "ok", processed: results.length, results };
+}
+
 async function handleFrasoPostCallback(env, update, deps = {}) {
   const callback = update?.callback_query;
   const match = /^elai:post:(confirm|cancel):([0-9a-f-]{36})$/.exec(String(callback?.data || ""));
@@ -5368,6 +5516,7 @@ export async function runNativeScheduled(env, nowMs = Date.now(), deps = {}, opt
       db.prepare("DELETE FROM native_poll_deliveries WHERE created_at < ?").bind(nowSeconds - NATIVE_POLL_DELIVERY_RETENTION_SECONDS).run(),
 db.prepare("UPDATE native_channel_post_drafts SET status = 'delivery_unknown', updated_at = ? WHERE status = 'sending' AND updated_at < ?").bind(nowSeconds, nowSeconds - 120).run(),
       db.prepare("DELETE FROM native_channel_post_drafts WHERE (status IN ('sent', 'cancelled', 'delivery_unknown') AND updated_at < ?) OR (status = 'pending' AND expires_at < ?)").bind(nowSeconds - 30 * 24 * 60 * 60, nowSeconds - 30 * 24 * 60 * 60).run(),
+      db.prepare("DELETE FROM native_chatgpt_publish_queue WHERE status IN ('sent', 'dry_run_ok', 'delivery_unknown', 'failed', 'expired') AND updated_at < ?").bind(nowSeconds - 30 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_business_auto_reply_attempts WHERE attempted_at < ?").bind(nowSeconds - 30 * 24 * 60 * 60).run(),
       db.prepare("DELETE FROM native_business_customer_sessions WHERE expires_at <= ?").bind(nowSeconds).run(),
       db.prepare("DELETE FROM native_business_style_examples WHERE expires_at <= ?").bind(nowSeconds).run(),
