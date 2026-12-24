@@ -160,3 +160,12 @@ For a separate non-production environment:
 The test suite uses an in-memory D1 double and mocked Telegram API. It does not contact a production Worker, modify production D1, or prove delivery on a real Telegram account.
 
 **Production remains a separate release gate.** This branch does not run \`wrangler deploy\`, apply D1 migration 0003 to a live database, change Telegram webhook registration, or mutate Cloudflare secrets/bindings. A production rollout requires explicit approval for both the D1 migration and Worker deployment, followed by a real owner-account end-to-end acceptance test.
+
+
+## ChatGPT-to-FARASOO video publishing
+
+The owner-only ChatGPT publishing inbox can carry either a text post or a short video post. Video requests store a temporary HTTPS source URL in the Native D1 queue, restricted to the ZSky host and cleared on every terminal outcome. The scheduled Worker reuses the same channel identity and administrator-permission checks and the atomic post claim used by text posts.
+
+The video path downloads the generated MP4 with redirects disabled and a 20 MB streamed size ceiling, then uploads it to Telegram with `sendVideo` and a caption capped at 1,024 characters. Video metadata is encrypted in the existing channel-draft payload. An ambiguous Telegram result is quarantined as `delivery_unknown` and is never automatically retried, to avoid duplicate posts. Text-only publishing continues to use `sendMessage` unchanged.
+
+The additive Native D1 migration is `native-migrations/0017_chatgpt_video_publish_queue.sql`. Production deployment checks for the `video_url` column and applies the migration only when it is absent.
