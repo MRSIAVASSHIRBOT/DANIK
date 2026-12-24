@@ -477,7 +477,7 @@ test("public and owner dashboard widgets fit Telegram limits and keep private sh
     assert.match(html, /DANIK/);
     assert.match(html, /--a:#8978e8/);
     assert.match(html, /--b:#c8beff/);
-    assert.doesNotMatch(html, /#20ad98|#82e0ca|#4cc8ad/);
+    assert.doesNotMatch(html, /#20ad98|#82e0ca|#4cc8ad|rgba\(32,173,152,/);
     assert.doesNotMatch(html, /MR_SIAVASH_EL_AI|\bHUB\b|EL_AI/);
     assert.match(html, /data-action="privacy"/);
     assert.match(html, /data-action="help"/);
