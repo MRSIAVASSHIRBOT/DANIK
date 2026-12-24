@@ -136,7 +136,7 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .session-card{grid-column:1/-1}
 .session-create{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .session-create label{grid-column:1/-1}
-.session-list{display:grid;gap:8px;margin-top:3px}
+.session-list{display:grid;gap:8px;margin-top:3px}.session-rename{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;width:100%}.session-rename input{min-width:0}
 .session-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .session-item.active{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--accent-soft)}
 .session-copy{min-width:0;display:grid;gap:3px}
@@ -369,6 +369,11 @@ function renderAssistant(){
       use.type="button";use.dataset.action="use-session";use.dataset.sessionId=item.id;
       row.appendChild(use);
     }else row.appendChild(element("span","panel-badge","فعال"));
+    if(item.id!=="default"){
+      var rename=element("button","secondary","تغییر نام");
+      rename.type="button";rename.dataset.action="rename-session";rename.dataset.sessionId=item.id;
+      row.appendChild(rename);
+    }
     sessions.appendChild(row);
   });
 }
@@ -427,11 +432,35 @@ document.getElementById("assistant-session-form").addEventListener("submit",asyn
   finally{button.disabled=false}
 });
 document.addEventListener("click",async function(event){
+  var rename=event.target.closest('button[data-action="rename-session"]');
+  if(rename){
+    var sessionId=rename.dataset.sessionId;
+    var current=(state.assistant.sessions||[]).find(function(item){return item.id===sessionId;});
+    if(!current)return;
+    var row=rename.closest(".session-item");row.replaceChildren();
+    var form=element("form","session-rename");form.dataset.sessionRename="true";form.dataset.sessionId=sessionId;
+    var field=element("input","settings-control");field.type="text";field.maxLength=48;field.required=true;field.value=current.name;field.setAttribute("aria-label","نام جدید نشست");
+    var save=element("button","primary","ذخیره");save.type="submit";
+    var cancel=element("button","secondary","انصراف");cancel.type="button";cancel.dataset.action="cancel-session-rename";
+    form.appendChild(field);form.appendChild(save);form.appendChild(cancel);row.appendChild(form);field.focus();return;
+  }
+  var cancel=event.target.closest('button[data-action="cancel-session-rename"]');
+  if(cancel){renderAssistant();return}
   var button=event.target.closest('button[data-action="use-session"]');if(!button)return;
   button.disabled=true;
   try{state.assistant=await api("/mini-app/api/assistant","POST",{action:"session.use",value:button.dataset.sessionId});renderAssistant();showToast("نشست گفت‌وگو تغییر کرد.")}
   catch(_){showToast("تغییر نشست انجام نشد.")}
   finally{button.disabled=false}
+});
+document.addEventListener("submit",async function(event){
+  var form=event.target.closest('form[data-session-rename]');if(!form)return;
+  event.preventDefault();
+  var field=form.querySelector("input");var name=field.value.trim();if(!name)return;
+  var save=form.querySelector('button[type="submit"]');save.disabled=true;
+  try{
+    state.assistant=await api("/mini-app/api/assistant","POST",{action:"session.rename",session_id:form.dataset.sessionId,name:name});
+    renderAssistant();showToast("نام نشست تغییر کرد.");
+  }catch(_){showToast("تغییر نام نشست انجام نشد.");save.disabled=false}
 });
 document.querySelectorAll("form[data-tool-form]").forEach(function(form){form.addEventListener("submit",function(event){event.preventDefault();runToolForm(form)})});
 
