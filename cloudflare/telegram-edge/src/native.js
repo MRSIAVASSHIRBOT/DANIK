@@ -91,6 +91,7 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "jsoncheck", description: "اعتبارسنجی ساختار JSON" },
   { command: "poll", description: "ساخت نظرسنجی خصوصی" },
   { command: "post", description: "پیش‌نویس و انتشار تأییدشده در کانال فراسو" },
+  { command: "chatgptconnect", description: "ساخت کد یک‌بارمصرف برای اتصال امن ChatGPT" },
   { command: "quiz", description: "ساخت آزمون کوتاه" },
   { command: "self", description: "مرکز یکپارچه Telegram Self" },
   { command: "biz", description: "مرکز کنترل اختیاری Telegram Business" },
@@ -4989,6 +4990,38 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
 }
 
 
+async function createChatGPTConnectCode(env, message, deps, nowMs) {
+  if (!message?.isOwner) return { status: "owner_only" };
+  if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    await reply(env, message.chatId, "ذخیره‌سازی کد اتصال در دسترس نیست.", deps);
+    return { status: "storage_unavailable" };
+  }
+  const random = new Uint32Array(1);
+  crypto.getRandomValues(random);
+  const code = String(random[0] % 100000000).padStart(8, "0");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+  const codeHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  const now = Math.floor(nowMs / 1000);
+  try {
+    await env.NATIVE_DB.prepare(
+      "DELETE FROM native_chatgpt_oauth_login_codes WHERE owner_scope = 'owner' OR expires_at <= ?",
+    ).bind(now).run();
+    await env.NATIVE_DB.prepare(
+      "INSERT INTO native_chatgpt_oauth_login_codes (code_hash, owner_scope, expires_at, consumed_at, created_at) VALUES (?, 'owner', ?, NULL, ?)",
+    ).bind(codeHash, now + 300, now).run();
+  } catch {
+    await reply(env, message.chatId, "ساخت کد اتصال ناموفق بود؛ کمی بعد دوباره تلاش کن.", deps);
+    return { status: "storage_unavailable" };
+  }
+  await reply(
+    env,
+    message.chatId,
+    "کد یک‌بارمصرف اتصال ChatGPT به DANIK: " + code + "\n\nاین کد فقط ۵ دقیقه اعتبار دارد و فقط یک‌بار استفاده می‌شود. آن را فقط در صفحه اتصال رسمی DANIK وارد کن.",
+    deps,
+  );
+  return { status: "oauth_code_created" };
+}
+
 export async function handleNativeTelegramUpdate(env, update, deps = {}) {
   if (update?.widget_query) return handleNativeWidgetQuery(env, update, deps);
   const inlineQuery = authorizeNativeInlineQuery(update);
@@ -5092,6 +5125,7 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
     await reply(env, message.chatId, "این فرمان فقط برای مالک ربات و فضای خصوصی او فعال است؛ ابزارهای عمومی را با /menu ببین.", deps);
     return { status: "owner_only" };
   }
+  if (command === "/chatgptconnect") return createChatGPTConnectCode(env, message, deps, nowMs);
   if (command === "/post") return createFrasoPostDraft(env, message, deps, nowMs);
   if (command === "/self") return handleNativeSelfCenterCommand(env, message, deps);
   if (command === "/biz") return handleNativeBusinessPanel(env, message, deps, nowMs);
