@@ -366,8 +366,8 @@ test("Mini App Fraso Studio is owner-only and publishes directly without confirm
   };
   try {
     let response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: "پست آزمایشی فراسو" });
-    assert.equal(response.status, 200);
     const created = await response.json();
+    assert.equal(response.status, 200, JSON.stringify({ created, telegramCalls }));
     assert.equal(created.status, "post_published");
     assert.equal(created.message_id, 555);
     const row = env.NATIVE_DB.channelDrafts.get(created.post_id);
