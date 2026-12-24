@@ -5,6 +5,7 @@ import {
   handleNativeTelegramCallback,
   handleNativeTelegramUpdate,
   decryptConversationPayload,
+  createFrasoVideoPostFromBridge,
 } from "../src/native.js";
 
 const OWNER_ID = 123456789;
@@ -172,4 +173,35 @@ test("Fraso post command refuses to draft when bot lacks channel posting rights"
   const result = await handleNativeTelegramUpdate(environment(db), ownerUpdate("/post should not be drafted"), deps);
   assert.equal(result.status, "channel_permission_missing");
   assert.equal(db.rows.size, 0);
+});
+
+
+test("owner video post publishes through sendVideo and stores encrypted caption metadata", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const videoUrl = "https://cdn.zsky.ai/outputs/fraso-intro.mp4?token=short-lived";
+  const caption = "🌐 فراسو؛ فضایی برای یادگیری، کشف و پیوند ایده‌ها.";
+  const deps = dependencies(calls, {
+    downloadVideo: async (url) => {
+      calls.push({ kind: "download", url });
+      return new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+    },
+    sendVideo: async (_env, chatId, sentCaption, bytes) => {
+      calls.push({ kind: "sendVideo", chatId, caption: sentCaption, byteLength: bytes.byteLength });
+      return { message_id: 777 };
+    },
+  });
+
+  const result = await createFrasoVideoPostFromBridge(env, caption, videoUrl, deps);
+
+  assert.equal(result.status, "post_published");
+  assert.equal(result.messageId, 777);
+  assert.equal(db.rows.size, 1);
+  const row = [...db.rows.values()][0];
+  assert.equal(row.status, "sent");
+  const payload = JSON.parse(await decryptConversationPayload(row.payload_ciphertext, KEY));
+  assert.deepEqual(payload, { version: 1, type: "video", caption, videoUrl });
+  assert.equal(calls.some((call) => call.kind === "download" && call.url === videoUrl), true);
+  assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 8), true);
 });
