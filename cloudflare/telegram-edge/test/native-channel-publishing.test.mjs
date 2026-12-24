@@ -200,7 +200,10 @@ test("owner video post publishes through sendVideo and stores encrypted caption 
   assert.equal(db.rows.size, 1);
   const row = [...db.rows.values()][0];
   assert.equal(row.status, "sent");
-  const payload = JSON.parse(await decryptConversationPayload(row.payload_ciphertext, KEY));
+  const storedPayload = await decryptConversationPayload(row.payload_ciphertext, KEY);
+  const videoMarker = "\u0000FRASO_VIDEO_V1:";
+  assert.equal(storedPayload.startsWith(videoMarker), true);
+  const payload = JSON.parse(storedPayload.slice(videoMarker.length));
   assert.deepEqual(payload, { version: 1, type: "video", caption, videoUrl });
   assert.equal(calls.some((call) => call.kind === "download" && call.url === videoUrl), true);
   assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 16), true);
