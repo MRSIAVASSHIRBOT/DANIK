@@ -4805,11 +4805,19 @@ function isAllowedZskyVideoUrl(value) {
     const hostname = url.hostname.toLowerCase();
     return url.protocol === "https:" &&
       (hostname === "zsky.ai" || hostname.endsWith(".zsky.ai")) &&
+      (!url.port || url.port === "443") &&
       !url.username && !url.password && !url.hash &&
       url.href.length <= 2048;
   } catch {
     return false;
   }
+}
+
+function isMp4VideoBytes(bytes) {
+  return bytes instanceof Uint8Array &&
+    bytes.byteLength >= 12 &&
+    bytes[4] === 0x66 && bytes[5] === 0x74 &&
+    bytes[6] === 0x79 && bytes[7] === 0x70;
 }
 
 async function downloadFrasoVideo(videoUrl, deps = {}) {
@@ -4823,7 +4831,7 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
         : ArrayBuffer.isView(supplied)
           ? new Uint8Array(supplied.buffer, supplied.byteOffset, supplied.byteLength)
           : null;
-    if (!bytes || bytes.byteLength < 12 || bytes.byteLength > FRASO_VIDEO_MAX_BYTES) {
+    if (!isMp4VideoBytes(bytes) || bytes.byteLength > FRASO_VIDEO_MAX_BYTES) {
       throw new Error("fraso_video_size_invalid");
     }
     return bytes;
@@ -4868,6 +4876,7 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
     output.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  if (!isMp4VideoBytes(output)) throw new Error("fraso_video_format_invalid");
   return output;
 }
 
