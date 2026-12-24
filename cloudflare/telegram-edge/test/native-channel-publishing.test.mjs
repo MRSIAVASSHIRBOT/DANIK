@@ -185,7 +185,7 @@ test("owner video post publishes through sendVideo and stores encrypted caption 
   const deps = dependencies(calls, {
     downloadVideo: async (url) => {
       calls.push({ kind: "download", url });
-      return new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+      return new Uint8Array(16);
     },
     sendVideo: async (_env, chatId, sentCaption, bytes) => {
       calls.push({ kind: "sendVideo", chatId, caption: sentCaption, byteLength: bytes.byteLength });
@@ -203,5 +203,5 @@ test("owner video post publishes through sendVideo and stores encrypted caption 
   const payload = JSON.parse(await decryptConversationPayload(row.payload_ciphertext, KEY));
   assert.deepEqual(payload, { version: 1, type: "video", caption, videoUrl });
   assert.equal(calls.some((call) => call.kind === "download" && call.url === videoUrl), true);
-  assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 8), true);
+  assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 16), true);
 });
