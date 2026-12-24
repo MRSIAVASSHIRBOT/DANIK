@@ -201,6 +201,14 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /aria-selected="true"/);
   assert.match(html, /nav button\[aria-selected="true"\]/);
   assert.match(html, /id="tab-overview"/);
+  assert.match(html, /id="tab-assistant"/);
+  assert.match(html, /id="panel-assistant"/);
+  assert.match(html, /id="tab-tools"/);
+  assert.match(html, /id="panel-tools"/);
+  assert.match(html, /data-tool-form="calculator.evaluate"/);
+  assert.match(html, /data-tool-form="text.count"/);
+  assert.match(html, /data-tool-form="json.validate"/);
+  assert.match(html, /data-tool-form="wikipedia.curated_lookup"/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
@@ -326,6 +334,102 @@ test("Mini App Fraso endpoint rejects non-owner and invalid text", async () => {
   response = await call(env, "/mini-app/api/fraso/drafts", "POST", { text: " " });
   assert.equal(response.status, 400);
 });
+test("loads and updates owner assistant settings and safe sessions", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/assistant");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.selectedModel, "@cf/meta/llama-3.1-8b-instruct-fast");
+  assert.deepEqual(body.availableModels, [
+    "@cf/meta/llama-3.1-8b-instruct-fast",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  ]);
+  assert.equal(body.responseStyle, "balanced");
+  assert.equal(body.activeSessionId, "default");
+  assert.equal(body.sessions.length, 1);
+
+  response = await call(env, "/mini-app/api/assistant", "POST", {
+    action: "model", value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.selectedModel, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "style", value: "concise" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.responseStyle, "concise");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.create", value: "پژوهش شبکه" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  const created = body.sessions.find(item => item.name === "پژوهش شبکه");
+  assert.ok(created);
+  assert.equal(body.activeSessionId, created.id);
+  assert.equal(created.active, true);
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.rename", session_id: created.id, name: "مطالعه شبکه" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.ok(body.sessions.some(item => item.id === created.id && item.name === "مطالعه شبکه"));
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.use", value: "default" });
+  assert.equal(response.status, 200);
+  body = await response.json();
+  assert.equal(body.activeSessionId, "default");
+
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "model", value: "unapproved/model" });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/assistant", "POST", { action: "session.delete", value: created.id });
+  assert.equal(response.status, 400);
+  const denied = await call(env, "/mini-app/api/assistant", "GET", undefined, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
+test("runs only audited registered tools through the owner Mini App", async () => {
+  const env = createEnv();
+  let response = await call(env, "/mini-app/api/tools");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.tools.map(item => item.id), [
+    "calculator.evaluate", "text.count", "json.validate", "wikipedia.curated_lookup",
+  ]);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "calculator.evaluate", input: { expression: "12 * (3 + 4)" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.status, "tool_completed");
+  assert.match(body.message, /84/);
+  assert.equal(env.NATIVE_DB.toolAudits.length, 1);
+  assert.equal(env.NATIVE_DB.toolAudits[0].tool_id, "calculator.evaluate");
+  assert.equal(env.NATIVE_DB.toolAudits[0].status, "succeeded");
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "text.count", input: { text: "سلام دنیک\nپایتون" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.message, /واژه‌ها: ۲|واژه‌ها: 2/);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "json.validate", input: { json: "{\"ok\":true}" },
+  });
+  body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.message, /معتبر است/);
+
+  response = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "shell.execute", input: { command: "echo unsafe" },
+  });
+  assert.equal(response.status, 400);
+  const denied = await call(env, "/mini-app/api/tools", "POST", {
+    tool: "calculator.evaluate", input: { expression: "1+1" },
+  }, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;
