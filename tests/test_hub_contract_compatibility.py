@@ -11,6 +11,12 @@ from el_ai.integrations.hub import HubClient, _STATIC_HUB_ROUTES
 _MANIFEST_PATH = (
     Path(__file__).resolve().parent / "fixtures" / "hub-hybrid-manifest-v1.json"
 )
+_CONSUMER_DOC_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "docs"
+    / "architecture"
+    / "hybrid-contract-v1-consumer.md"
+)
 _PATH_PARAMETERS = {
     "client_id": "11111111-1111-4111-8111-111111111111",
     "task_id": "22222222-2222-4222-8222-222222222222",
@@ -45,6 +51,16 @@ def test_pinned_hub_contract_is_a_proposed_additive_v1_3_manifest() -> None:
     assert manifest["contract_id"] == "mr-siavash-hybrid-integration"
     assert manifest["contract_version"] == "1.3.0"
     assert manifest["status"] == "proposed"
+
+
+def test_consumer_document_preserves_proposed_contract_lifecycle() -> None:
+    manifest = _contract()
+    document = _CONSUMER_DOC_PATH.read_text(encoding="utf-8")
+
+    assert manifest["status"] == "proposed"
+    assert "**Contract lifecycle:** `proposed`" in document
+    assert "does not constitute cross-project approval or live acceptance" in document
+    assert "does not constitute cross-project approval, live pairing acceptance" in document
 
 
 def test_all_paired_bearer_routes_have_declared_scopes_and_safe_log_templates() -> None:
