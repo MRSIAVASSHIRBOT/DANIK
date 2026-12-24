@@ -156,7 +156,6 @@ async function completeAuthorize(request, env) {
   const redirect = new URL(fields.redirect_uri);
   redirect.searchParams.set("code", authorizationCode);
   redirect.searchParams.set("state", fields.state);
-  redirect.searchParams.set("iss", ISSUER);
   return new Response(null, { status: 302, headers: { location: redirect.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
 }
 
