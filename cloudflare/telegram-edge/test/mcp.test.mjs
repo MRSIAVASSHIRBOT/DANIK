@@ -183,7 +183,7 @@ test("owner one-time code completes OAuth PKCE and unlocks authenticated MCP too
     code_challenge: challenge,
     code_challenge_method: "S256",
     resource: RESOURCE,
-    scope: "fraso:publish fraso:status",
+    scope: "fraso:publish fraso:status offline_access",
     login_code: loginCode,
   });
   const completed = await handleDANIKMcp(new Request(BASE + "/oauth/authorize/complete", {
