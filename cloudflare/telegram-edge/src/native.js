@@ -4796,6 +4796,7 @@ async function handleNativeSelfCenterCommand(env, message, deps = {}) {
 const FRASO_POST_MAX_CHARS = 3800;
 const FRASO_VIDEO_CAPTION_MAX_CHARS = 1024;
 const FRASO_VIDEO_MAX_BYTES = 20_000_000;
+const FRASO_VIDEO_PAYLOAD_PREFIX = "\u0000FRASO_VIDEO_V1\\n";
 const FRASO_POST_TTL_SECONDS = 15 * 60;
 
 function isAllowedZskyVideoUrl(value) {
@@ -4966,7 +4967,7 @@ async function createFrasoPostDraft(env, message, deps, nowMs, videoUrl = null) 
   try {
     const storedPayload = videoUrl === null
       ? text
-      : JSON.stringify({ version: 1, type: "video", caption: text, videoUrl });
+      : FRASO_VIDEO_PAYLOAD_PREFIX + JSON.stringify({ version: 1, type: "video", caption: text, videoUrl });
     const ciphertext = await encryptConversationPayload(
       storedPayload,
       env.QUEUE_ENCRYPTION_KEY,
@@ -5228,11 +5229,12 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
   try {
     const storedPayload = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
     let videoPayload = null;
-    try {
-      const parsed = JSON.parse(storedPayload);
-      if (parsed && parsed.version === 1 && parsed.type === "video") videoPayload = parsed;
-    } catch {
-      // Existing text drafts are stored as plain UTF-8 text.
+    if (storedPayload.startsWith(FRASO_VIDEO_PAYLOAD_PREFIX)) {
+      const parsed = JSON.parse(storedPayload.slice(FRASO_VIDEO_PAYLOAD_PREFIX.length));
+      if (!parsed || parsed.version !== 1 || parsed.type !== "video") {
+        throw new Error("fraso_video_payload_invalid");
+      }
+      videoPayload = parsed;
     }
 
     let sent;
