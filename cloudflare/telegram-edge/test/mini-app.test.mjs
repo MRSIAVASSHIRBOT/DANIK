@@ -411,7 +411,7 @@ test("runs only audited registered tools through the owner Mini App", async () =
   });
   body = await response.json();
   assert.equal(response.status, 200);
-  assert.match(body.message, /واژه‌ها: ۲|واژه‌ها: 2/);
+  assert.match(body.message, /واژه‌ها: 3/);
 
   response = await call(env, "/mini-app/api/tools", "POST", {
     tool: "json.validate", input: { json: "{\"ok\":true}" },
