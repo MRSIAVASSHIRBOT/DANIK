@@ -789,6 +789,18 @@ document.addEventListener("click",async function(event){
     }catch(_){button.disabled=false;showToast("تغییر وضعیت سنجاق انجام نشد.")}
     return;
   }
+  if(action==="edit-memory"){beginMemoryEdit(id);return}
+  if(action==="toggle-memory-pin"){
+    var memory=state.memories.find(function(item){return item.id===id});if(!memory)return;
+    button.disabled=true;
+    try{
+      await api("/mini-app/api/memories/"+id,"PATCH",{
+        content:memory.content,category:memory.category||"other",pinned:!memory.pinned
+      });
+      await refresh();showToast(memory.pinned?"سنجاق یادداشت برداشته شد.":"یادداشت سنجاق شد؛ در حافظهٔ دستیار اولویت می‌گیرد.");
+    }catch(_){button.disabled=false;showToast("تغییر وضعیت سنجاق انجام نشد.")}
+    return;
+  }
   if(action==="snooze-reminder"){
     var reminder=state.reminders.find(function(item){return item.id===id});if(!reminder)return;
     var minutes=Math.max(1,Math.min(525600,Number(button.dataset.minutes)||60));
