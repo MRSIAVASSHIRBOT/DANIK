@@ -4,9 +4,10 @@ const ISSUER = "https://mr-siavash-el-ir-bot.mrsiavashirbot.workers.dev";
 const RESOURCE = ISSUER;
 const CLIENT_ID = "danik-chatgpt-client";
 const TOKEN_LIFETIME_SECONDS = 3600;
+const REFRESH_TOKEN_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
 const AUTH_CODE_LIFETIME_SECONDS = 180;
 const LOGIN_CODE_LIFETIME_SECONDS = 300;
-const OAUTH_SCOPES = new Set(["fraso:publish", "fraso:status"]);
+const OAUTH_SCOPES = new Set(["fraso:publish", "fraso:status", "offline_access"]);
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -207,24 +208,64 @@ async function verifyAccessToken(env, token) {
   return { sub: claims.sub, scopes };
 }
 
+async function storeRefreshToken(db, clientId, resource, scope, now) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  await db.prepare(
+    "INSERT INTO native_chatgpt_oauth_refresh_tokens (token_hash, owner_scope, client_id, resource, scope, expires_at, consumed_at, created_at) VALUES (?, 'owner', ?, ?, ?, ?, NULL, ?)",
+  ).bind(tokenHash, clientId, resource, scope, now + REFRESH_TOKEN_LIFETIME_SECONDS, now).run();
+  return token;
+}
+
 async function token(request, env) {
   const body = await request.text();
   if (body.length > 8192) return oauthError("invalid_request", 413);
   const form = new URLSearchParams(body);
   const grantType = form.get("grant_type") || "";
-  const code = form.get("code") || "";
   const clientId = form.get("client_id") || "";
-  const redirectUri = form.get("redirect_uri") || "";
-  const verifier = form.get("code_verifier") || "";
   const resource = form.get("resource") || "";
-  if (grantType !== "authorization_code" || !code || clientId !== CLIENT_ID || !safeRedirectUri(redirectUri) || !safeResource(resource) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
-    return oauthError("invalid_grant");
-  }
+  if (clientId !== CLIENT_ID || !safeResource(resource)) return oauthError("invalid_grant");
   if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function" || typeof env.CHATGPT_BRIDGE_SECRET !== "string" || env.CHATGPT_BRIDGE_SECRET.length < 32) {
     return oauthError("temporarily_unavailable", 503);
   }
 
   const now = Math.floor(Date.now() / 1000);
+  if (grantType === "refresh_token") {
+    const refreshToken = form.get("refresh_token") || "";
+    if (!/^[A-Za-z0-9_-]{43}$/.test(refreshToken)) return oauthError("invalid_grant");
+    const tokenHash = await sha256Hex(refreshToken);
+    const row = await env.NATIVE_DB.prepare(
+      "SELECT client_id, resource, scope, expires_at, consumed_at FROM native_chatgpt_oauth_refresh_tokens WHERE token_hash = ? AND owner_scope = 'owner'",
+    ).bind(tokenHash).first();
+    if (!row || row.consumed_at !== null || Number(row.expires_at) <= now || row.client_id !== clientId || row.resource !== resource || !String(row.scope || "").split(/\s+/).includes("offline_access")) {
+      return oauthError("invalid_grant");
+    }
+    const consumed = await env.NATIVE_DB.prepare(
+      "UPDATE native_chatgpt_oauth_refresh_tokens SET consumed_at = ? WHERE token_hash = ? AND owner_scope = 'owner' AND consumed_at IS NULL AND expires_at > ?",
+    ).bind(now, tokenHash, now).run();
+    if (Number(consumed?.meta?.changes || 0) !== 1) return oauthError("invalid_grant");
+    let nextRefreshToken;
+    try {
+      nextRefreshToken = await storeRefreshToken(env.NATIVE_DB, clientId, resource, row.scope, now);
+    } catch {
+      return oauthError("temporarily_unavailable", 503);
+    }
+    const accessToken = await signAccessToken(env, {
+      iss: ISSUER, aud: RESOURCE, sub: String(env.ALLOWED_TELEGRAM_USER_ID),
+      scope: row.scope, iat: now, exp: now + TOKEN_LIFETIME_SECONDS, jti: crypto.randomUUID(),
+    });
+    return json({
+      access_token: accessToken, token_type: "Bearer", expires_in: TOKEN_LIFETIME_SECONDS,
+      refresh_token: nextRefreshToken, scope: row.scope,
+    });
+  }
+
+  if (grantType !== "authorization_code") return oauthError("unsupported_grant_type");
+  const code = form.get("code") || "";
+  const redirectUri = form.get("redirect_uri") || "";
+  const verifier = form.get("code_verifier") || "";
+  if (!code || !safeRedirectUri(redirectUri) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return oauthError("invalid_grant");
+
   const codeHash = await sha256Hex(code);
   const row = await env.NATIVE_DB.prepare(
     "SELECT client_id, redirect_uri, code_challenge, resource, scope, expires_at, consumed_at FROM native_chatgpt_oauth_authorization_codes WHERE code_hash = ? AND owner_scope = 'owner'",
@@ -239,15 +280,18 @@ async function token(request, env) {
   if (Number(consumed?.meta?.changes || 0) !== 1) return oauthError("invalid_grant");
 
   const accessToken = await signAccessToken(env, {
-    iss: ISSUER,
-    aud: RESOURCE,
-    sub: String(env.ALLOWED_TELEGRAM_USER_ID),
-    scope: row.scope,
-    iat: now,
-    exp: now + TOKEN_LIFETIME_SECONDS,
-    jti: crypto.randomUUID(),
+    iss: ISSUER, aud: RESOURCE, sub: String(env.ALLOWED_TELEGRAM_USER_ID),
+    scope: row.scope, iat: now, exp: now + TOKEN_LIFETIME_SECONDS, jti: crypto.randomUUID(),
   });
-  return json({ access_token: accessToken, token_type: "Bearer", expires_in: TOKEN_LIFETIME_SECONDS, scope: row.scope });
+  const response = { access_token: accessToken, token_type: "Bearer", expires_in: TOKEN_LIFETIME_SECONDS, scope: row.scope };
+  if (String(row.scope || "").split(/\s+/).includes("offline_access")) {
+    try {
+      response.refresh_token = await storeRefreshToken(env.NATIVE_DB, clientId, resource, row.scope, now);
+    } catch {
+      return oauthError("temporarily_unavailable", 503);
+    }
+  }
+  return json(response);
 }
 
 const PUBLISH_TOOL = {
@@ -362,7 +406,7 @@ export async function handleDANIKMcp(request, env, url = new URL(request.url)) {
     return json({
       resource: RESOURCE,
       authorization_servers: [ISSUER],
-      scopes_supported: ["fraso:publish", "fraso:status"],
+      scopes_supported: ["fraso:publish", "fraso:status", "offline_access"],
       resource_documentation: "https://github.com/MRSIAVASSHIRBOT/DANIK",
     });
   }
@@ -374,7 +418,7 @@ export async function handleDANIKMcp(request, env, url = new URL(request.url)) {
       token_endpoint: ISSUER + "/oauth/token",
       token_endpoint_auth_methods_supported: ["none"],
       code_challenge_methods_supported: ["S256"],
-      scopes_supported: ["fraso:publish", "fraso:status"],
+      scopes_supported: ["fraso:publish", "fraso:status", "offline_access"],
     });
   }
   if (url.pathname === "/oauth/authorize" && request.method === "GET") return authorize(request, env, url);

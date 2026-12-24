@@ -14,7 +14,7 @@ test("publishes OAuth protected-resource and authorization-server metadata", asy
   assert.equal(resource.status, 200);
   assert.equal(resourceBody.resource, RESOURCE);
   assert.deepEqual(resourceBody.authorization_servers, [BASE]);
-  assert.deepEqual(resourceBody.scopes_supported, ["fraso:publish", "fraso:status"]);
+  assert.deepEqual(resourceBody.scopes_supported, ["fraso:publish", "fraso:status", "offline_access"]);
 
   const authorization = await handleDANIKMcp(new Request(BASE + "/.well-known/oauth-authorization-server"), {});
   const authorizationBody = await authorization.json();
@@ -23,6 +23,7 @@ test("publishes OAuth protected-resource and authorization-server metadata", asy
   assert.equal(authorizationBody.authorization_endpoint, BASE + "/oauth/authorize");
   assert.equal(authorizationBody.token_endpoint, BASE + "/oauth/token");
   assert.deepEqual(authorizationBody.code_challenge_methods_supported, ["S256"]);
+  assert.ok(authorizationBody.scopes_supported.includes("offline_access"));
   assert.deepEqual(authorizationBody.token_endpoint_auth_methods_supported, ["none"]);
 });
 
@@ -35,7 +36,7 @@ test("OAuth authorize page accepts only ChatGPT callback URIs and S256", async (
     code_challenge: "A".repeat(43),
     code_challenge_method: "S256",
     resource: RESOURCE,
-    scope: "fraso:publish fraso:status",
+    scope: "fraso:publish fraso:status offline_access",
   });
   const response = await handleDANIKMcp(new Request(BASE + "/oauth/authorize?" + query), {});
   const html = await response.text();
@@ -81,6 +82,7 @@ class OAuthD1 {
     this.loginCodes = new Map();
     this.authorizationCodes = new Map();
     this.attemptLimits = new Map();
+    this.refreshTokens = new Map();
   }
   prepare(sql) {
     const db = this;
@@ -90,6 +92,9 @@ class OAuthD1 {
       async first() {
         if (sql.includes("SELECT request_count FROM native_chatgpt_oauth_attempt_limits")) {
           return db.attemptLimits.get(values[0]) || null;
+        }
+        if (sql.includes("SELECT client_id, resource, scope, expires_at, consumed_at FROM native_chatgpt_oauth_refresh_tokens")) {
+          return db.refreshTokens.get(values[0]) || null;
         }
         if (sql.includes("SELECT client_id, redirect_uri, code_challenge")) {
           return db.authorizationCodes.get(values[0]) || null;
@@ -110,6 +115,18 @@ class OAuthD1 {
           const [consumedAt, codeHash, now] = values;
           const row = db.loginCodes.get(codeHash);
           if (!row || row.owner_scope !== "owner" || row.consumed_at !== null || row.expires_at <= now) return { meta: { changes: 0 } };
+          row.consumed_at = consumedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("INSERT INTO native_chatgpt_oauth_refresh_tokens")) {
+          const [tokenHash, clientId, resource, scope, expiresAt, createdAt] = values;
+          db.refreshTokens.set(tokenHash, { client_id: clientId, resource, scope, expires_at: expiresAt, consumed_at: null, created_at: createdAt });
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("UPDATE native_chatgpt_oauth_refresh_tokens SET consumed_at")) {
+          const [consumedAt, tokenHash, now] = values;
+          const row = db.refreshTokens.get(tokenHash);
+          if (!row || row.consumed_at !== null || row.expires_at <= now) return { meta: { changes: 0 } };
           row.consumed_at = consumedAt;
           return { meta: { changes: 1 } };
         }
@@ -166,7 +183,7 @@ test("owner one-time code completes OAuth PKCE and unlocks authenticated MCP too
     code_challenge: challenge,
     code_challenge_method: "S256",
     resource: RESOURCE,
-    scope: "fraso:publish fraso:status",
+    scope: "fraso:publish fraso:status offline_access",
     login_code: loginCode,
   });
   const completed = await handleDANIKMcp(new Request(BASE + "/oauth/authorize/complete", {
@@ -196,7 +213,26 @@ test("owner one-time code completes OAuth PKCE and unlocks authenticated MCP too
   assert.equal(exchanged.status, 200);
   const tokenBody = await exchanged.json();
   assert.equal(tokenBody.token_type, "Bearer");
-  assert.equal(tokenBody.scope, "fraso:publish fraso:status");
+  assert.equal(tokenBody.scope, "fraso:publish fraso:status offline_access");
+  assert.equal(typeof tokenBody.refresh_token, "string");
+  assert.equal(tokenBody.refresh_token.length, 43);
+
+  const refreshResponse = await handleDANIKMcp(new Request(BASE + "/oauth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokenBody.refresh_token, client_id: CLIENT_ID, resource: RESOURCE }),
+  }), env);
+  assert.equal(refreshResponse.status, 200);
+  const refreshed = await refreshResponse.json();
+  assert.equal(refreshed.token_type, "Bearer");
+  assert.equal(typeof refreshed.refresh_token, "string");
+  assert.notEqual(refreshed.refresh_token, tokenBody.refresh_token);
+  const replayedRefresh = await handleDANIKMcp(new Request(BASE + "/oauth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokenBody.refresh_token, client_id: CLIENT_ID, resource: RESOURCE }),
+  }), env);
+  assert.equal(replayedRefresh.status, 400);
 
   const initialized = await handleDANIKMcp(new Request(BASE + "/mcp", {
     method: "POST",

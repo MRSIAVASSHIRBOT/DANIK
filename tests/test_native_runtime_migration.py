@@ -54,6 +54,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "native_chatgpt_oauth_login_codes",
             "native_chatgpt_oauth_authorization_codes",
             "native_chatgpt_oauth_attempt_limits",
+            "native_chatgpt_oauth_refresh_tokens",
         }
 
         oauth_login_columns = {
@@ -68,6 +69,14 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
         assert oauth_authorization_columns == {
             "code_hash", "owner_scope", "client_id", "redirect_uri", "code_challenge",
             "resource", "scope", "expires_at", "consumed_at", "created_at",
+        }
+        oauth_refresh_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_chatgpt_oauth_refresh_tokens)")
+        }
+        assert oauth_refresh_columns == {
+            "token_hash", "owner_scope", "client_id", "resource", "scope",
+            "expires_at", "consumed_at", "created_at",
         }
         oauth_attempt_columns = {
             row[1]
@@ -173,6 +182,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "idx_native_chatgpt_oauth_login_codes_expiry",
             "idx_native_chatgpt_oauth_authorization_codes_expiry",
             "idx_native_chatgpt_oauth_attempt_limits_window",
+            "idx_native_chatgpt_oauth_refresh_tokens_expiry",
         }
 
         business_connection_columns = {

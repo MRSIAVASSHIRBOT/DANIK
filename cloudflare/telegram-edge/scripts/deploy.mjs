@@ -295,6 +295,27 @@ for (const [tableName, requiredColumns] of [
 }
 console.log("Native ChatGPT OAuth migration 0014 applied and verified on NATIVE_DB.");
 
+const chatgptRefreshMigrationSql = readFileSync(resolve("native-migrations/0015_chatgpt_oauth_refresh_tokens.sql"), "utf8");
+if (!chatgptRefreshMigrationSql.trim()) throw new Error("ChatGPT OAuth refresh-token migration is empty.");
+const chatgptRefreshMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: chatgptRefreshMigrationSql },
+);
+if (!Array.isArray(chatgptRefreshMigrationResult) || chatgptRefreshMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("ChatGPT OAuth refresh-token migration did not complete successfully; Worker deployment stopped safely.");
+}
+const refreshTokenSchema = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_oauth_refresh_tokens)" },
+);
+const refreshTokenColumns = new Set((refreshTokenSchema?.[0]?.results || []).map((column) => column.name));
+if (["token_hash", "owner_scope", "client_id", "resource", "scope", "expires_at", "consumed_at", "created_at"].some((column) => !refreshTokenColumns.has(column))) {
+  throw new Error("ChatGPT OAuth refresh-token schema verification failed; Worker deployment stopped safely.");
+}
+console.log("Native ChatGPT OAuth refresh-token migration 0015 applied and verified on NATIVE_DB.");
+
 
 
 const schedulesBefore = await api("GET", `${basePath}/schedules`);
