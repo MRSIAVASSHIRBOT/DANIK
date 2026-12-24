@@ -1,4 +1,5 @@
-import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { listRegisteredTools } from "./tool_registry.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 
 const OWNER_SCOPE = "owner";
@@ -401,6 +402,52 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
     if (path === "/mini-app/api/commands") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
       return json({ ok: true, publicCommands: PUBLIC_BOT_COMMANDS, ownerCommands: OWNER_ONLY_BOT_COMMANDS });
+    }
+
+    if (path === "/mini-app/api/assistant") {
+      if (request.method === "GET") {
+        return json({ ok: true, ...await getMiniAppOwnerAssistantSettings(env) });
+      }
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      try {
+        return json({ ok: true, ...await updateMiniAppOwnerAssistantSettings(env, parsed.value) });
+      } catch (error) {
+        const code = typeof error?.message === "string" ? error.message : "owner_assistant_operation_failed";
+        const status = code === "owner_assistant_storage_unavailable" ? 503
+          : code === "owner_assistant_session_not_found" ? 404
+          : code === "owner_assistant_session_limit" ? 409
+          : 400;
+        return json({ error: code }, status);
+      }
+    }
+
+    if (path === "/mini-app/api/tools") {
+      if (request.method === "GET") return json({ ok: true, tools: listRegisteredTools() });
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      if (Object.keys(parsed.value).sort().join(",") !== "input,tool"
+        || typeof parsed.value.tool !== "string") return json({ error: "invalid_payload" }, 400);
+      try {
+        const result = await runNativeMiniAppTool(
+          env,
+          session.userId,
+          parsed.value.tool,
+          parsed.value.input,
+          Date.now(),
+        );
+        const status = result.status === "tool_completed" ? 200
+          : result.status === "tool_rate_limited" || result.status === "global_rate_limited" ? 429
+          : result.status === "tool_audit_unavailable" ? 503
+          : 400;
+        return json({ ok: result.status === "tool_completed", ...result }, status);
+      } catch (error) {
+        const code = typeof error?.message === "string" ? error.message : "tool_operation_failed";
+        const status = code === "tool_audit_unavailable" ? 503 : 400;
+        return json({ error: code }, status);
+      }
     }
     if (path === "/mini-app/api/connection") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
