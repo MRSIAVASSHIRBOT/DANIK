@@ -80,6 +80,7 @@ class QueueD1 {
               item.status = "delivery_unknown";
               item.result_code = "worker_interrupted";
               item.payload_text = null;
+              item.video_url = null;
               item.updated_at = updatedAt;
               changes++;
             }
@@ -205,7 +206,7 @@ test("invalid mode is rejected before the publisher is called", async () => {
 
 
 test("video publish request calls the video publisher once and clears the temporary URL", async () => {
-  const videoUrl = "https://cdn.zsky.ai/outputs/fr aso-intro.mp4".replace(" ", "");
+  const videoUrl = "https://cdn.zsky.ai/outputs/fraso-intro.mp4";
   const request = row("publish", "معرفی کوتاه فراسو", { video_url: videoUrl });
   const db = new QueueD1([request]);
   const calls = [];
