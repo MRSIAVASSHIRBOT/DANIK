@@ -17,6 +17,7 @@ const expectedBindings = [
   ["ALLOWED_TELEGRAM_USER_ID", "plain_text"],
   ["BRIDGE_SHARED_SECRET", "secret_text"],
   ["CHATGPT_BRIDGE_SECRET", "secret_text"],
+  ["CHATGPT_PUBLISH_PRIVATE_JWK", "secret_text"],
   ["DB", "d1"],
   ["NATIVE_DB", "d1"],
   ["QUEUE_ENCRYPTION_KEY", "secret_text"],
@@ -315,6 +316,28 @@ if (["token_hash", "owner_scope", "client_id", "resource", "scope", "expires_at"
   throw new Error("ChatGPT OAuth refresh-token schema verification failed; Worker deployment stopped safely.");
 }
 console.log("Native ChatGPT OAuth refresh-token migration 0015 applied and verified on NATIVE_DB.");
+
+const chatgptPublishQueueMigrationSql = readFileSync(resolve("native-migrations/0016_chatgpt_publish_queue.sql"), "utf8");
+if (!chatgptPublishQueueMigrationSql.trim()) throw new Error("ChatGPT publish-queue migration is empty.");
+const chatgptPublishQueueMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: chatgptPublishQueueMigrationSql },
+);
+if (!Array.isArray(chatgptPublishQueueMigrationResult) || chatgptPublishQueueMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("ChatGPT publish-queue migration did not complete successfully; Worker deployment stopped safely.");
+}
+const chatgptPublishQueueSchema = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptPublishQueueColumns = new Set((chatgptPublishQueueSchema?.[0]?.results || []).map((column) => column.name));
+if (["request_id", "wrapped_key", "iv", "ciphertext", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].some((column) => !chatgptPublishQueueColumns.has(column))) {
+  throw new Error("ChatGPT publish-queue schema verification failed; Worker deployment stopped safely.");
+}
+console.log("Native ChatGPT encrypted publish queue migration 0016 applied and verified on NATIVE_DB.");
+
 
 
 
