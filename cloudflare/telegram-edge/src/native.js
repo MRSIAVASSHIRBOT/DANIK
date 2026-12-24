@@ -4996,15 +4996,19 @@ async function createChatGPTConnectCode(env, message, deps, nowMs) {
     await reply(env, message.chatId, "ذخیره‌سازی کد اتصال در دسترس نیست.", deps);
     return { status: "storage_unavailable" };
   }
-  const random = new Uint32Array(1);
+  const random = new Uint32Array(2);
   crypto.getRandomValues(random);
-  const code = String(random[0] % 100000000).padStart(8, "0");
+  const randomValue = (BigInt(random[0]) << 32n) | BigInt(random[1]);
+  const code = String(randomValue % 1000000000000n).padStart(12, "0");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
   const codeHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   const now = Math.floor(nowMs / 1000);
   try {
     await env.NATIVE_DB.prepare(
       "DELETE FROM native_chatgpt_oauth_login_codes WHERE owner_scope = 'owner' OR expires_at <= ?",
+    ).bind(now).run();
+    await env.NATIVE_DB.prepare(
+      "DELETE FROM native_chatgpt_oauth_authorization_codes WHERE expires_at <= ? OR consumed_at IS NOT NULL",
     ).bind(now).run();
     await env.NATIVE_DB.prepare(
       "INSERT INTO native_chatgpt_oauth_login_codes (code_hash, owner_scope, expires_at, consumed_at, created_at) VALUES (?, 'owner', ?, NULL, ?)",
