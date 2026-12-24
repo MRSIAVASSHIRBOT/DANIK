@@ -4854,7 +4854,7 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
 
   // Explicit owner or authenticated bridge requests publish immediately.
   // Reuse the atomic claim and delivery-unknown protections in the existing publisher.
-  return await handleFrasoPostCallback(env, {
+  const published = await handleFrasoPostCallback(env, {
     callback_query: {
       id: "internal-" + postId,
       data: "elai:post:confirm:" + postId,
@@ -4862,6 +4862,7 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
       message: { from: { is_bot: true }, chat: { id: Number(message.chatId), type: "private" } },
     },
   }, { ...deps, skipCallbackAnswer: true });
+  return { ...published, postId };
 }
 
 export async function createFrasoPostDraftFromBridge(env, postText, deps = {}) {
