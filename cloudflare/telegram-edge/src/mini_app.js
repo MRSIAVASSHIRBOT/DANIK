@@ -1065,7 +1065,7 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       const postText = typeof parsed.value.text === "string" ? parsed.value.text : "";
       if (!postText.trim() || postText.length > 3800) return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
       const result = await createFrasoPostDraftFromBridge(env, postText);
-      if (result.status === "post_published") return json({ ok: true, status: result.status, message_id: result.messageId }, 200);
+      if (result.status === "post_published") return json({ ok: true, status: result.status, post_id: result.postId, message_id: result.messageId }, 200);
       const statusCode = result.status === "invalid_post" ? 400
         : ["channel_permission_missing", "invalid_channel"].includes(result.status) ? 409
         : ["not_configured", "owner_not_configured", "unavailable"].includes(result.status) ? 503
