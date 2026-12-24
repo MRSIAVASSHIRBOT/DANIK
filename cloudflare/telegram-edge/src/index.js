@@ -2,6 +2,7 @@ import { authorizeNativeMessage, createFrasoPostDraftFromBridge, getFrasoPostDra
 import { MAX_TRANSCRIPTION_AUDIO_BYTES, transcribeAudioBuffer } from "./speech_transcription.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 import { buildMiniAppPage, handleMiniAppApi } from "./mini_app.js";
+import { handleDANIKMcp } from "./mcp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SAFE_NETWORK_ERROR_CODES = new Set([
@@ -1824,6 +1825,9 @@ export default {
     }
     if (url.pathname === "/external/fraso/drafts" || url.pathname.startsWith("/external/fraso/drafts/")) {
       return await handleExternalFrasoBridge(request, env, url);
+    }
+    if (url.pathname === "/mcp" || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/oauth-")) {
+      return await handleDANIKMcp(request, env, url);
     }
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ status: "ok", service: "mr-siavash-el-ir-bot-edge" });
