@@ -1,4 +1,4 @@
-import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, encryptNativeTaskPayload, decryptNativeTaskPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
+import { createFrasoPostDraftFromBridge, decryptConversationPayload, encryptConversationPayload, encryptNativeTaskPayload, decryptNativeTaskPayload, encryptNativeMemoryPayload, decryptNativeMemoryPayload, getFrasoPostDraftStatus, getMiniAppOwnerAssistantSettings, updateMiniAppOwnerAssistantSettings, runNativeMiniAppTool, PUBLIC_BOT_COMMANDS, OWNER_ONLY_BOT_COMMANDS } from "./native.js";
 import { listRegisteredTools } from "./tool_registry.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 
@@ -262,9 +262,21 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
       </div>
       <div class="items" id="task-list"><div class="empty">هنوز کاری ثبت نشده است.</div></div>
     </section>
-    <section class="panel" id="panel-memories" role="tabpanel" aria-label="یادداشت‌های شخصی">
-      <div class="panel-head"><div><span class="panel-kicker">NOTES</span><h2>یادداشت‌های شخصی</h2><p>نکته‌ها و اطلاعاتی را نگه دار که می‌خواهی بعداً به آن‌ها برگردی.</p></div></div>
-      <form class="entry-form" id="memory-form"><label for="memory-content">متن یادداشت</label><textarea id="memory-content" name="content" maxlength="1500" required placeholder="یک نکته یا یادداشت مهم…"></textarea><button class="primary" type="submit">ذخیره یادداشت</button></form>
+    <section class="panel" id="panel-memories" role="tabpanel" aria-label="مدیریت یادداشت‌های شخصی">
+      <div class="panel-head"><div><span class="panel-kicker">PRIVATE KNOWLEDGE</span><h2>مدیریت یادداشت‌ها</h2><p>یادداشت‌ها را دسته‌بندی، جست‌وجو و سنجاق کن تا موارد مهم در حافظهٔ دستیار هم اولویت بگیرند.</p></div><span class="panel-badge" id="memory-count-badge">— یادداشت</span></div>
+      <form class="entry-form memory-form" id="memory-form">
+        <div class="memory-field"><label for="memory-content">متن یادداشت</label><textarea id="memory-content" name="content" maxlength="1200" required placeholder="یک نکته یا اطلاعات مهم…"></textarea></div>
+        <div class="memory-fields">
+          <div class="memory-field"><label for="memory-category">دسته‌بندی</label><select id="memory-category" name="category"><option value="other">متفرقه</option><option value="personal">شخصی</option><option value="study">درس و یادگیری</option><option value="project">پروژه</option><option value="preference">ترجیحات</option><option value="idea">ایده</option></select></div>
+          <label class="memory-pin-control"><input id="memory-pinned" type="checkbox"> سنجاق برای اولویت در حافظهٔ دستیار</label>
+        </div>
+        <div class="memory-form-actions"><button class="primary" id="memory-form-submit" type="submit">ذخیره یادداشت</button><button class="secondary" id="memory-cancel-edit" type="button" hidden>لغو ویرایش</button></div>
+      </form>
+      <div class="memory-toolbar">
+        <input id="memory-search" type="search" maxlength="100" placeholder="جست‌وجو در یادداشت‌ها…" aria-label="جست‌وجوی یادداشت‌ها">
+        <select id="memory-filter" aria-label="فیلتر دسته‌بندی"><option value="all">همهٔ دسته‌ها</option><option value="personal">شخصی</option><option value="study">درس و یادگیری</option><option value="project">پروژه</option><option value="preference">ترجیحات</option><option value="idea">ایده</option><option value="other">متفرقه</option></select>
+        <span class="memory-summary" id="memory-summary">در حال دریافت یادداشت‌ها…</span>
+      </div>
       <div class="items" id="memory-list"><div class="empty">هنوز یادداشتی ذخیره نشده است.</div></div>
     </section>
     <section class="panel" id="panel-reminders" role="tabpanel" aria-label="مدیریت یادآورها">
@@ -814,9 +826,10 @@ async function dashboardData(env) {
   })));
   const memories = await Promise.all((memoryRows?.results || []).map(async row => ({
     id: row.memory_id,
-    content: await decryptConversationPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY),
+    ...await decryptNativeMemoryPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY),
     created_at: Number(row.created_at),
   })));
+  memories.sort((left, right) => Number(right.pinned) - Number(left.pinned) || right.created_at - left.created_at);
   const reminders = await Promise.all((reminderRows?.results || []).map(async row => ({
     id: row.reminder_id,
     content: await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY),
@@ -1053,12 +1066,18 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
-      if (Object.keys(parsed.value).sort().join(",") !== "content") return json({ error: "invalid_payload" }, 400);
-      const content = typeof parsed.value.content === "string" ? parsed.value.content.trim() : "";
-      if (!content || content.length > 1500) return json({ error: "invalid_content" }, 400);
+      const input = parsed.value || {};
+      const keys = Object.keys(input).sort().join(",");
+      if (keys !== "content" && keys !== "category,content,pinned") return json({ error: "invalid_payload" }, 400);
+      const content = typeof input.content === "string" ? input.content.trim() : "";
+      const category = input.category === undefined ? "other" : input.category;
+      const pinned = input.pinned === undefined ? false : input.pinned;
+      if (!content || content.length > 1200) return json({ error: "invalid_content" }, 400);
+      if (!["personal", "study", "project", "preference", "idea", "other"].includes(category)) return json({ error: "invalid_category" }, 400);
+      if (typeof pinned !== "boolean") return json({ error: "invalid_pinned_state" }, 400);
       const id = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
       const now = Math.floor(Date.now() / 1000);
-      const ciphertext = await encryptConversationPayload(content, env.QUEUE_ENCRYPTION_KEY);
+      const ciphertext = await encryptNativeMemoryPayload({ content, category, pinned }, env.QUEUE_ENCRYPTION_KEY);
       await env.NATIVE_DB.prepare(
         "INSERT INTO native_memory_items (memory_id, owner_scope, content_ciphertext, created_at) VALUES (?, ?, ?, ?)",
       ).bind(id, OWNER_SCOPE, ciphertext, now).run();
@@ -1067,10 +1086,29 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
 
     const memoryMatch = path.match(/^\/mini-app\/api\/memories\/([a-f0-9]{8})$/i);
     if (memoryMatch) {
-      if (request.method !== "DELETE") return json({ error: "method_not_allowed" }, 405);
+      if (request.method === "DELETE") {
+        const result = await env.NATIVE_DB.prepare(
+          "DELETE FROM native_memory_items WHERE memory_id = ? AND owner_scope = ?",
+        ).bind(memoryMatch[1], OWNER_SCOPE).run();
+        if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
+        return json({ ok: true });
+      }
+      if (request.method !== "PATCH") return json({ error: "method_not_allowed" }, 405);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      const input = parsed.value || {};
+      if (Object.keys(input).sort().join(",") !== "category,content,pinned") return json({ error: "invalid_payload" }, 400);
+      const content = typeof input.content === "string" ? input.content.trim() : "";
+      if (!content || content.length > 1200) return json({ error: "invalid_content" }, 400);
+      if (!["personal", "study", "project", "preference", "idea", "other"].includes(input.category)) return json({ error: "invalid_category" }, 400);
+      if (typeof input.pinned !== "boolean") return json({ error: "invalid_pinned_state" }, 400);
+      const ciphertext = await encryptNativeMemoryPayload(
+        { content, category: input.category, pinned: input.pinned },
+        env.QUEUE_ENCRYPTION_KEY,
+      );
       const result = await env.NATIVE_DB.prepare(
-        "DELETE FROM native_memory_items WHERE memory_id = ? AND owner_scope = ?",
-      ).bind(memoryMatch[1], OWNER_SCOPE).run();
+        "UPDATE native_memory_items SET content_ciphertext = ? WHERE memory_id = ? AND owner_scope = ?",
+      ).bind(ciphertext, memoryMatch[1], OWNER_SCOPE).run();
       if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
       return json({ ok: true });
     }
