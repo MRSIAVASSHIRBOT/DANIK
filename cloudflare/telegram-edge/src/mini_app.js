@@ -304,7 +304,7 @@ footer{text-align:center;color:var(--muted);font-size:9px;line-height:1.9;paddin
           <pre class="tool-output" id="research-output" aria-live="polite">نتیجه همراه با پیوند منبع اینجا نمایش داده می‌شود.</pre>
         </form>
       </div>
-      <p class="notice">ماشین‌حساب، تحلیل متن و اعتبارسنج JSON محلی و قطعی‌اند. پژوهش از یک فهرست محدود ویکی‌پدیا بازیابی می‌شود و به‌تنهایی راستی‌آزمایی علمی محسوب نمی‌شود.</p>
+      <p class="notice" id="tools-registry-count">در حال بررسی رجیستری ابزارها…</p><p class="notice">ماشین‌حساب، تحلیل متن و اعتبارسنج JSON محلی و قطعی‌اند. پژوهش از یک فهرست محدود ویکی‌پدیا بازیابی می‌شود و به‌تنهایی راستی‌آزمایی علمی محسوب نمی‌شود.</p>
     </section>
     <section class="panel" id="panel-commands" role="tabpanel" aria-label="فرمان‌های ربات">
       <div class="panel-head"><div><span class="panel-kicker">COMMAND DIRECTORY</span><h2>راهنمای فرمان‌ها</h2><p>فهرست کامل فرمان‌های مجاز را جست‌وجو کن؛ برای اجرا، فرمان را در گفت‌وگوی تلگرام بفرست.</p></div></div>
@@ -373,7 +373,7 @@ function renderAssistant(){
   });
 }
 async function refreshAssistant(){state.assistant=await api("/mini-app/api/assistant","GET");renderAssistant()}
-async function refreshTools(){var data=await api("/mini-app/api/tools","GET");state.tools=data.tools||[];state.toolsLoaded=true}
+async function refreshTools(){var data=await api("/mini-app/api/tools","GET");state.tools=data.tools||[];state.toolsLoaded=true;document.getElementById("tools-registry-count").textContent=String(state.tools.length)+" ابزار ثبت‌شده و مجاز در دسترس است."}
 async function runToolForm(form){
   var tool=form.dataset.toolForm;
   var input={};
@@ -390,7 +390,8 @@ async function runToolForm(form){
     showToast("ابزار با موفقیت اجرا شد.");
     if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
   }catch(error){
-    output.textContent=error&&error.message?error.message:"اجرای ابزار ناموفق بود.";
+    var messages={tool_input_invalid:"ساختار ورودی ابزار معتبر نیست.",tool_audit_unavailable:"سامانه ثبت و ممیزی ابزارها در دسترس نیست؛ ابزاری اجرا نشد.",tool_operation_failed:"اجرای ابزار ناموفق بود؛ جزئیات فنی در رابط نمایش داده نمی‌شود."};
+    output.textContent=messages[error&&error.message]||"اجرای ابزار ناموفق بود؛ ورودی یا اتصال را بررسی کن.";
     showToast("ابزار اجرا نشد؛ ورودی یا اتصال را بررسی کن.");
   }finally{button.disabled=false}
 }
@@ -597,7 +598,20 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
       try {
         return json({ ok: true, ...await updateMiniAppOwnerAssistantSettings(env, parsed.value) });
       } catch (error) {
-        const code = typeof error?.message === "string" ? error.message : "owner_assistant_operation_failed";
+        const requestedCode = typeof error?.message === "string" ? error.message : "";
+        const allowedCodes = new Set([
+          "owner_assistant_storage_unavailable",
+          "owner_assistant_session_not_found",
+          "owner_assistant_session_limit",
+          "owner_assistant_model_not_allowed",
+          "owner_assistant_style_not_allowed",
+          "owner_assistant_session_name_invalid",
+          "owner_assistant_session_id_invalid",
+          "owner_assistant_session_rename_invalid",
+          "owner_assistant_action_not_allowed",
+          "owner_assistant_input_invalid",
+        ]);
+        const code = allowedCodes.has(requestedCode) ? requestedCode : "owner_assistant_operation_failed";
         const status = code === "owner_assistant_storage_unavailable" ? 503
           : code === "owner_assistant_session_not_found" ? 404
           : code === "owner_assistant_session_limit" ? 409
@@ -627,7 +641,9 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
           : 400;
         return json({ ok: result.status === "tool_completed", ...result }, status);
       } catch (error) {
-        const code = typeof error?.message === "string" ? error.message : "tool_operation_failed";
+        const requestedCode = typeof error?.message === "string" ? error.message : "";
+        const code = ["owner_only", "tool_input_invalid", "tool_audit_unavailable"].includes(requestedCode)
+          ? requestedCode : "tool_operation_failed";
         const status = code === "tool_audit_unavailable" ? 503 : 400;
         return json({ error: code }, status);
       }
