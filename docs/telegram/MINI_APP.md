@@ -12,7 +12,7 @@ This route is served by the existing `mr-siavash-el-ir-bot` Worker. It does not 
 
 ## Production release status
 
-Cloudflare's deployment API read-back on 2026-12-09 confirms Worker version `62` (`5b9fa7b9-8975-4607-bf42-f9b1e4d5ebdd`) is serving 100% of traffic in deployment `77b32ef1-a673-4055-994f-c0a0467a887e`, sourced from main commit `23b9fb5057814f897f7da7e0402fd618ee1eb129`. A post-deploy public HTTP smoke test returned the Persian RTL Main Mini App page from `/app`. This does not prove a signed Telegram initData session or owner-device browser interaction; owner-side visual and CRUD acceptance remain outstanding.
+Cloudflare's deployment API read-back on 2026-12-24 confirms Worker version `8bb020b6-0100-45bd-a96a-0c20a6c220bc` is serving 100% of traffic in deployment `ec7803ad-386a-4d5f-af82-bfa0ed82003f`, sourced from main commit `d33f2c15c0686443f52de028c1aa856d5cf58e0a`. The post-merge deployment workflow verified Worker bindings, compatibility date, Cron, `/health` and `/ready`. The redesigned `/app` HTML and inline JavaScript are covered by the Worker test suite. This does not prove an owner-device Telegram browser session or visual/CRUD acceptance; those still require a real Telegram client session.
 
 ## Initial capabilities
 
