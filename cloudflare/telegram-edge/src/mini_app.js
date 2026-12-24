@@ -1018,14 +1018,39 @@ export async function handleMiniAppApi(request, env, url = new URL(request.url))
     if (reminderMatch) {
       if (request.method !== "PATCH") return json({ error: "method_not_allowed" }, 405);
       const parsed = await readJsonBody(request);
-      if (!parsed.ok || Object.keys(parsed.value || {}).sort().join(",") !== "status" || parsed.value.status !== "cancelled") {
-        return json({ error: "invalid_payload" }, parsed.ok ? 400 : parsed.status);
+      if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+      const input = parsed.value || {};
+      const keys = Object.keys(input).sort().join(",");
+
+      if (keys === "status") {
+        if (input.status !== "cancelled") return json({ error: "invalid_status" }, 400);
+        const result = await env.NATIVE_DB.prepare(
+          "UPDATE native_reminders SET status = 'cancelled', updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
+        ).bind(Math.floor(Date.now() / 1000), reminderMatch[1], OWNER_SCOPE).run();
+        if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
+        return json({ ok: true, status: "cancelled" });
       }
+
+      if (keys !== "content,due_at") return json({ error: "invalid_payload" }, 400);
+      const content = typeof input.content === "string" ? input.content.trim() : "";
+      const timestamp = input.due_at;
+      if (!content || content.length > 500 || typeof timestamp !== "string" || !REMINDER_TIMESTAMP_PATTERN.test(timestamp)) {
+        return json({ error: "invalid_reminder" }, 400);
+      }
+      const dueMs = Date.parse(timestamp);
+      const nowMs = Date.now();
+      if (
+        !Number.isFinite(dueMs) ||
+        dueMs < nowMs + 60_000 ||
+        dueMs > nowMs + MAX_REMINDER_AHEAD_SECONDS * 1000
+      ) return json({ error: "invalid_reminder_time" }, 400);
+
+      const ciphertext = await encryptConversationPayload(content, env.QUEUE_ENCRYPTION_KEY);
       const result = await env.NATIVE_DB.prepare(
-        "UPDATE native_reminders SET status = 'cancelled', updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
-      ).bind(Math.floor(Date.now() / 1000), reminderMatch[1], OWNER_SCOPE).run();
+        "UPDATE native_reminders SET payload_ciphertext = ?, due_at = ?, updated_at = ? WHERE reminder_id = ? AND owner_scope = ? AND status = 'pending'",
+      ).bind(ciphertext, Math.floor(dueMs / 1000), Math.floor(nowMs / 1000), reminderMatch[1], OWNER_SCOPE).run();
       if (!Number(result?.meta?.changes || 0)) return json({ error: "not_found" }, 404);
-      return json({ ok: true });
+      return json({ ok: true, status: "rescheduled" });
     }
 
     return json({ error: "not_found" }, 404);
