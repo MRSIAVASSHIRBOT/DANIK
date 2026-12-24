@@ -205,3 +205,29 @@ test("owner video post publishes through sendVideo and stores encrypted caption 
   assert.equal(calls.some((call) => call.kind === "download" && call.url === videoUrl), true);
   assert.equal(calls.some((call) => call.kind === "sendVideo" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 16), true);
 });
+
+
+test("failed video download is marked cancelled before any Telegram send attempt", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls, {
+    downloadVideo: async () => { throw new Error("temporary source unavailable"); },
+    sendVideo: async () => {
+      calls.push({ kind: "sendVideo" });
+      return { message_id: 778 };
+    },
+  });
+
+  const result = await createFrasoVideoPostFromBridge(
+    env,
+    "معرفی کوتاه فراسو",
+    "https://cdn.zsky.ai/outputs/fraso-intro.mp4?token=short-lived",
+    deps,
+  );
+
+  assert.equal(result.status, "video_source_failed");
+  assert.equal(db.rows.size, 1);
+  assert.equal([...db.rows.values()][0].status, "cancelled");
+  assert.equal(calls.some((call) => call.kind === "sendVideo"), false);
+});
