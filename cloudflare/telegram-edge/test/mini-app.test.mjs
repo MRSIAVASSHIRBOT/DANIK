@@ -134,6 +134,12 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /DANIK/);
   assert.match(html, /data-theme/);
   assert.match(html, /color-scheme:light dark/);
+  assert.match(html, /--accent:#8978e8;/);
+  assert.match(html, /--muted:#6e6a83/);
+  assert.match(html, /color:#211744/);
+  assert.match(html, /--accent:#b3a5ff;/);
+  assert.match(html, /content="#f6f5fb"/);
+  assert.doesNotMatch(html, /#16a995|#54d5bd|#08796f|#4ccdb5/);
   assert.doesNotMatch(html, /MR_SIAVASH_EL_AI|\bHUB\b|EL_AI/);
   assert.match(html, /telegram-web-app\.js/);
   assert.match(html, /راهنمای فرمان‌ها/);
