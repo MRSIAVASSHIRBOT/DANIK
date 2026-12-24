@@ -4796,7 +4796,7 @@ async function handleNativeSelfCenterCommand(env, message, deps = {}) {
 const FRASO_POST_MAX_CHARS = 3800;
 const FRASO_VIDEO_CAPTION_MAX_CHARS = 1024;
 const FRASO_VIDEO_MAX_BYTES = 20_000_000;
-const FRASO_VIDEO_PAYLOAD_PREFIX = "\u0000FRASO_VIDEO_V1\\n";
+const FRASO_VIDEO_PAYLOAD_PREFIX = "\u0000FRASO_VIDEO_V1:";
 const FRASO_POST_TTL_SECONDS = 15 * 60;
 
 function isAllowedZskyVideoUrl(value) {
