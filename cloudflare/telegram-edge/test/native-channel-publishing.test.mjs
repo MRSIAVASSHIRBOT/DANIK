@@ -185,7 +185,7 @@ test("owner video post publishes through sendVideo and stores encrypted caption 
   const deps = dependencies(calls, {
     downloadVideo: async (url) => {
       calls.push({ kind: "download", url });
-      return new Uint8Array(16);
+      return new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0, 0, 0, 0, 0]);
     },
     sendVideo: async (_env, chatId, sentCaption, bytes) => {
       calls.push({ kind: "sendVideo", chatId, caption: sentCaption, byteLength: bytes.byteLength });
