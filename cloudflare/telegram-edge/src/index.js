@@ -1,4 +1,4 @@
-import { authorizeNativeMessage, createFrasoPostDraftFromBridge, getFrasoPostDraftStatus, handleNativeBusinessCallback, handleNativeBusinessUpdate, handleNativeTelegramCallback, handleNativeTelegramUpdate, parseNativeCommand, runNativeScheduled } from "./native.js";
+import { authorizeNativeMessage, createFrasoPostDraftFromBridge, getFrasoPostDraftStatus, processChatGPTPublishQueue, handleNativeBusinessCallback, handleNativeBusinessUpdate, handleNativeTelegramCallback, handleNativeTelegramUpdate, parseNativeCommand, runNativeScheduled } from "./native.js";
 import { MAX_TRANSCRIPTION_AUDIO_BYTES, transcribeAudioBuffer } from "./speech_transcription.js";
 import { verifyTelegramWebAppInitData } from "./telegram_webapp_auth.js";
 import { buildMiniAppPage, handleMiniAppApi } from "./mini_app.js";
@@ -1999,6 +1999,16 @@ export default {
         await runNativeScheduled(env, Date.now(), {}, { cleanup: !reminderTick });
       } catch {
         console.error(JSON.stringify({ event: "native_scheduled_processing_failed" }));
+      }
+      if (reminderTick) {
+        try {
+          const queueResult = await processChatGPTPublishQueue(env, Date.now());
+          if (queueResult.processed > 0) {
+            console.log(JSON.stringify({ event: "chatgpt_publish_queue_processed", processed: queueResult.processed }));
+          }
+        } catch {
+          console.error(JSON.stringify({ event: "chatgpt_publish_queue_processing_failed" }));
+        }
       }
     }
     // The one-minute reminder trigger is the always-active health check.

@@ -109,6 +109,20 @@ test("external bridge publishes directly without owner confirmation", async () =
   assert.equal(calls.some(call => call.kind === "reply" && call.markup?.inline_keyboard), false);
 });
 
+test("external bridge accepts Fraso posts longer than the ordinary reply limit", async () => {
+  const db = new BridgeDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const longText = "x".repeat(3600);
+  const created = await createFrasoPostDraftFromBridge(env, longText, dependencies(calls));
+
+  assert.equal(created.status, "post_published");
+  assert.equal(created.messageId, 555);
+  assert.equal(db.rows.size, 1);
+  assert.equal(await decryptConversationPayload([...db.rows.values()][0].payload_ciphertext, KEY), longText);
+  assert.equal(calls.some(call => call.kind === "telegram" && call.method === "sendMessage" && call.params.text === longText), true);
+});
+
 test("external bridge draft status exposes only delivery metadata", async () => {
   const db = new BridgeDraftD1();
   const env = environment(db);

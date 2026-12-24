@@ -316,6 +316,28 @@ if (["token_hash", "owner_scope", "client_id", "resource", "scope", "expires_at"
 }
 console.log("Native ChatGPT OAuth refresh-token migration 0015 applied and verified on NATIVE_DB.");
 
+const chatgptPublishQueueMigrationSql = readFileSync(resolve("native-migrations/0016_chatgpt_publish_queue.sql"), "utf8");
+if (!chatgptPublishQueueMigrationSql.trim()) throw new Error("ChatGPT publish-queue migration is empty.");
+const chatgptPublishQueueMigrationResult = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: chatgptPublishQueueMigrationSql },
+);
+if (!Array.isArray(chatgptPublishQueueMigrationResult) || chatgptPublishQueueMigrationResult.some((statement) => statement?.success !== true)) {
+  throw new Error("ChatGPT publish-queue migration did not complete successfully; Worker deployment stopped safely.");
+}
+const chatgptPublishQueueSchema = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptPublishQueueColumns = new Set((chatgptPublishQueueSchema?.[0]?.results || []).map((column) => column.name));
+if (["request_id", "mode", "payload_text", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].some((column) => !chatgptPublishQueueColumns.has(column))) {
+  throw new Error("ChatGPT publish-queue schema verification failed; Worker deployment stopped safely.");
+}
+console.log("Native ChatGPT short-lived publish inbox migration 0016 applied and verified on NATIVE_DB.");
+
+
 
 
 const schedulesBefore = await api("GET", `${basePath}/schedules`);
