@@ -47,7 +47,7 @@ class MiniAppD1 {
         if (sql.includes("FROM native_channel_post_drafts WHERE post_id = ?")) {
           const row = db.channelDrafts.get(this.values[0]);
           if (!row) return null;
-          return { post_id: row.post_id, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
+          return { post_id: row.post_id, payload_ciphertext: row.payload_ciphertext, status: row.status, expires_at: row.expires_at, published_at: row.published_at, telegram_message_id: row.telegram_message_id };
         }
         if (sql.includes("SELECT model_id FROM native_model_preferences")) return db.modelId ? { model_id: db.modelId } : null;
         if (sql.includes("SELECT response_style FROM native_owner_preferences")) return { response_style: db.responseStyle };
