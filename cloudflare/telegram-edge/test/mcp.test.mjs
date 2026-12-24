@@ -14,7 +14,7 @@ test("publishes OAuth protected-resource and authorization-server metadata", asy
   assert.equal(resource.status, 200);
   assert.equal(resourceBody.resource, RESOURCE);
   assert.deepEqual(resourceBody.authorization_servers, [BASE]);
-  assert.deepEqual(resourceBody.scopes_supported, ["fraso:publish", "fraso:status"]);
+  assert.deepEqual(resourceBody.scopes_supported, ["fraso:publish", "fraso:status", "offline_access"]);
 
   const authorization = await handleDANIKMcp(new Request(BASE + "/.well-known/oauth-authorization-server"), {});
   const authorizationBody = await authorization.json();
