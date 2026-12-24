@@ -582,10 +582,12 @@ document.getElementById("task-form").addEventListener("submit",async function(ev
     due_at:dueValue?new Date(dueValue).toISOString():null
   };
   var button=document.getElementById("task-form-submit");button.disabled=true;
+  var editing=Boolean(state.editingTaskId);
+  var editingId=state.editingTaskId;
   try{
-    if(state.editingTaskId)await api("/mini-app/api/tasks/"+state.editingTaskId,"PATCH",payload);
+    if(editing)await api("/mini-app/api/tasks/"+editingId,"PATCH",payload);
     else await api("/mini-app/api/tasks","POST",payload);
-    resetTaskForm();await refresh();showToast(state.editingTaskId?"تغییرات ذخیره شد.":"کار جدید ثبت شد.");
+    resetTaskForm();await refresh();showToast(editing?"تغییرات ذخیره شد.":"کار جدید ثبت شد.");
   }catch(error){showToast("ذخیرهٔ کار انجام نشد؛ اطلاعات را بررسی کن.")}
   finally{button.disabled=false}
 });
