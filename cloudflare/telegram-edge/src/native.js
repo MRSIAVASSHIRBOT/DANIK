@@ -4852,15 +4852,16 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
     return { status: "storage_unavailable" };
   }
 
-  const preview = "📝 پیش‌نمایش پست کانال فراسو\n\n" + text +
-    "\n\n⏳ این پیش‌نویس تا ۱۵ دقیقه معتبر است. فقط پس از تأیید صریح منتشر می‌شود.";
-  await reply(env, message.chatId, preview, deps, {
-    inline_keyboard: [[
-      { text: "✅ تأیید و انتشار در فراسو", callback_data: "elai:post:confirm:" + postId },
-      { text: "لغو", callback_data: "elai:post:cancel:" + postId },
-    ]],
-  });
-  return { status: "post_draft_created", postId };
+  // Explicit owner or authenticated bridge requests publish immediately.
+  // Reuse the atomic claim and delivery-unknown protections in the existing publisher.
+  return await handleFrasoPostCallback(env, {
+    callback_query: {
+      id: "internal-" + postId,
+      data: "elai:post:confirm:" + postId,
+      from: { id: Number(message.chatId) },
+      message: { from: { is_bot: true }, chat: { id: Number(message.chatId), type: "private" } },
+    },
+  }, { ...deps, skipCallbackAnswer: true });
 }
 
 export async function createFrasoPostDraftFromBridge(env, postText, deps = {}) {
@@ -4922,7 +4923,9 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
     return { status: "callback_rejected" };
   }
 
-  await callTelegramLookupApi(env, "answerCallbackQuery", { callback_query_id: callback.id }, deps);
+  if (!deps?.skipCallbackAnswer) {
+    await callTelegramLookupApi(env, "answerCallbackQuery", { callback_query_id: callback.id }, deps);
+  }
   const [, action, postId] = match;
   const db = env.NATIVE_DB;
   if (!db || typeof db.prepare !== "function") {
