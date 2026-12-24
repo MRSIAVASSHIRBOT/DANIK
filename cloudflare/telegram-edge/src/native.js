@@ -4794,18 +4794,129 @@ async function handleNativeSelfCenterCommand(env, message, deps = {}) {
 
 
 const FRASO_POST_MAX_CHARS = 3800;
+const FRASO_VIDEO_CAPTION_MAX_CHARS = 1024;
+const FRASO_VIDEO_MAX_BYTES = 20_000_000;
 const FRASO_POST_TTL_SECONDS = 15 * 60;
+
+function isAllowedZskyVideoUrl(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+    return url.protocol === "https:" &&
+      (hostname === "zsky.ai" || hostname.endsWith(".zsky.ai")) &&
+      !url.username && !url.password && !url.hash &&
+      url.href.length <= 2048;
+  } catch {
+    return false;
+  }
+}
+
+async function downloadFrasoVideo(videoUrl, deps = {}) {
+  if (!isAllowedZskyVideoUrl(videoUrl)) throw new Error("fraso_video_url_invalid");
+  if (typeof deps.downloadVideo === "function") {
+    const supplied = await deps.downloadVideo(videoUrl);
+    const bytes = supplied instanceof Uint8Array
+      ? supplied
+      : supplied instanceof ArrayBuffer
+        ? new Uint8Array(supplied)
+        : ArrayBuffer.isView(supplied)
+          ? new Uint8Array(supplied.buffer, supplied.byteOffset, supplied.byteLength)
+          : null;
+    if (!bytes || bytes.byteLength < 12 || bytes.byteLength > FRASO_VIDEO_MAX_BYTES) {
+      throw new Error("fraso_video_size_invalid");
+    }
+    return bytes;
+  }
+
+  const response = await fetch(videoUrl, {
+    method: "GET",
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+    headers: { accept: "video/mp4,application/octet-stream" },
+  });
+  if (response.status >= 300 && response.status < 400) throw new Error("fraso_video_redirect_rejected");
+  if (!response.ok || !response.body) throw new Error("fraso_video_download_failed");
+  const contentType = String(response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
+  if (!["video/mp4", "application/octet-stream"].includes(contentType)) {
+    throw new Error("fraso_video_content_type_invalid");
+  }
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > FRASO_VIDEO_MAX_BYTES) throw new Error("fraso_video_too_large");
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > FRASO_VIDEO_MAX_BYTES) {
+        await reader.cancel();
+        throw new Error("fraso_video_too_large");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (size < 12) throw new Error("fraso_video_size_invalid");
+  const output = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
+}
+
+async function sendFrasoTelegramVideo(env, chatId, caption, videoBytes, deps = {}) {
+  if (typeof deps.sendVideo === "function") {
+    return deps.sendVideo(env, chatId, caption, videoBytes);
+  }
+  if (typeof env?.TELEGRAM_BOT_TOKEN !== "string" || !env.TELEGRAM_BOT_TOKEN) {
+    throw new Error("telegram_api_not_configured");
+  }
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("caption", String(caption).slice(0, FRASO_VIDEO_CAPTION_MAX_CHARS));
+  form.set("supports_streaming", "true");
+  form.set("video", new Blob([videoBytes], { type: "video/mp4" }), "fraso-video.mp4");
+  const response = await fetch(
+    "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendVideo",
+    {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+      redirect: "manual",
+    },
+  );
+  if (response.status >= 300 && response.status < 400) throw new Error("telegram_video_redirect_rejected");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.ok !== true || !Number.isSafeInteger(data?.result?.message_id)) {
+    throw new Error("telegram_video_delivery_failed");
+  }
+  return data.result;
+}
 
 function configuredFrasoChannel(env) {
   const target = typeof env?.FRASO_CHANNEL_ID === "string" ? env.FRASO_CHANNEL_ID.trim() : "";
   return /^@[A-Za-z0-9_]{5,32}$/.test(target) || /^-100\\d{5,17}$/.test(target) ? target : null;
 }
 
-async function createFrasoPostDraft(env, message, deps, nowMs) {
+async function createFrasoPostDraft(env, message, deps, nowMs, videoUrl = null) {
   const text = message.text.replace(/^\/post(?:@[A-Za-z0-9_]+)?\s*/i, "").trim();
-  if (!text || text.length > FRASO_POST_MAX_CHARS || text.includes("\u0000")) {
-    await reply(env, message.chatId, "روش استفاده:\n/post متن کامل پست\n\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد.", deps);
+  const maximumCharacters = videoUrl === null ? FRASO_POST_MAX_CHARS : FRASO_VIDEO_CAPTION_MAX_CHARS;
+  if (!text || text.length > maximumCharacters || text.includes("\u0000")) {
+    await reply(env, message.chatId, videoUrl === null
+      ? "روش استفاده:\n/post متن کامل پست\n\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد."
+      : "کپشن ویدئو باید بین ۱ تا ۱۰۲۴ نویسه باشد.", deps);
     return { status: "invalid_post" };
+  }
+  if (videoUrl !== null && !isAllowedZskyVideoUrl(videoUrl)) {
+    await reply(env, message.chatId, "نشانی ویدئوی ZSky معتبر نیست؛ هیچ فایلی دریافت یا منتشر نشد.", deps);
+    return { status: "invalid_video_url" };
   }
   const channelId = configuredFrasoChannel(env);
   if (!channelId) {
@@ -4844,7 +4955,14 @@ async function createFrasoPostDraft(env, message, deps, nowMs) {
   const nowSeconds = Math.floor(nowMs / 1000);
   const postId = crypto.randomUUID();
   try {
-    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY, FRASO_POST_MAX_CHARS);
+    const storedPayload = videoUrl === null
+      ? text
+      : JSON.stringify({ version: 1, type: "video", caption: text, videoUrl });
+    const ciphertext = await encryptConversationPayload(
+      storedPayload,
+      env.QUEUE_ENCRYPTION_KEY,
+      videoUrl === null ? FRASO_POST_MAX_CHARS : 4096,
+    );
     await env.NATIVE_DB.prepare(
       "INSERT INTO native_channel_post_drafts (post_id, owner_scope, payload_ciphertext, status, expires_at, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, ?)",
     ).bind(postId, OWNER_SCOPE, ciphertext, nowSeconds + FRASO_POST_TTL_SECONDS, nowSeconds, nowSeconds).run();
@@ -4881,6 +4999,30 @@ export async function createFrasoPostDraftFromBridge(env, postText, deps = {}) {
   );
 }
 
+export async function createFrasoVideoPostFromBridge(env, caption, videoUrl, deps = {}) {
+  const ownerChatId = Number(env?.ALLOWED_TELEGRAM_USER_ID);
+  if (!Number.isSafeInteger(ownerChatId) || ownerChatId <= 0) {
+    return { status: "owner_not_configured" };
+  }
+  if (
+    typeof caption !== "string" ||
+    !caption.trim() ||
+    caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
+    caption.includes("\u0000") ||
+    !isAllowedZskyVideoUrl(videoUrl)
+  ) {
+    return { status: "invalid_post" };
+  }
+  const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  return createFrasoPostDraft(
+    env,
+    { chatId: ownerChatId, text: "/post " + caption },
+    deps,
+    nowMs,
+    videoUrl,
+  );
+}
+
 export async function getFrasoPostDraftStatus(env, postId) {
   if (typeof postId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(postId)) {
     return { status: "invalid_post_id" };
@@ -4904,7 +5046,7 @@ const CHATGPT_PUBLISH_QUEUE_BATCH_SIZE = 3;
 
 async function finishChatGPTPublishQueueItem(db, requestId, status, resultCode, messageId, nowSeconds) {
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = ?, result_code = ?, telegram_message_id = ?, payload_text = NULL, updated_at = ? WHERE request_id = ? AND status = 'processing'",
+    "UPDATE native_chatgpt_publish_queue SET status = ?, result_code = ?, telegram_message_id = ?, payload_text = NULL, video_url = NULL, updated_at = ? WHERE request_id = ? AND status = 'processing'",
   ).bind(status, resultCode, messageId, nowSeconds, requestId).run();
 }
 
@@ -4919,21 +5061,30 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     "DELETE FROM native_chatgpt_publish_queue WHERE status IN ('sent', 'dry_run_ok', 'delivery_unknown', 'failed', 'expired') AND updated_at < ?",
   ).bind(nowSeconds - 30 * 24 * 60 * 60).run();
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = 'expired', result_code = 'request_expired', payload_text = NULL, updated_at = ? WHERE status = 'pending' AND expires_at <= ?",
+    "UPDATE native_chatgpt_publish_queue SET status = 'expired', result_code = 'request_expired', payload_text = NULL, video_url = NULL, updated_at = ? WHERE status = 'pending' AND expires_at <= ?",
   ).bind(nowSeconds, nowSeconds).run();
   await db.prepare(
-    "UPDATE native_chatgpt_publish_queue SET status = 'delivery_unknown', result_code = 'worker_interrupted', payload_text = NULL, updated_at = ? WHERE status = 'processing' AND updated_at < ?",
+    "UPDATE native_chatgpt_publish_queue SET status = 'delivery_unknown', result_code = 'worker_interrupted', payload_text = NULL, video_url = NULL, updated_at = ? WHERE status = 'processing' AND updated_at < ?",
   ).bind(nowSeconds, nowSeconds - 120).run();
 
   const due = await db.prepare(
-    "SELECT request_id, mode, payload_text, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
+    "SELECT request_id, mode, payload_text, video_url, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
   ).bind(nowSeconds, CHATGPT_PUBLISH_QUEUE_BATCH_SIZE).all();
   const rows = Array.isArray(due?.results) ? due.results : [];
   const results = [];
 
   for (const row of rows) {
     const postText = typeof row.payload_text === "string" ? row.payload_text : "";
-    if (!postText.trim() || postText.length > FRASO_POST_MAX_CHARS || !["publish", "dry_run"].includes(row.mode)) {
+    const videoUrl = row.video_url == null ? null : String(row.video_url);
+    const isVideo = videoUrl !== null;
+    const maximumCharacters = isVideo ? FRASO_VIDEO_CAPTION_MAX_CHARS : FRASO_POST_MAX_CHARS;
+    if (
+      !postText.trim() ||
+      postText.length > maximumCharacters ||
+      postText.includes("\u0000") ||
+      (isVideo && !isAllowedZskyVideoUrl(videoUrl)) ||
+      !["publish", "dry_run"].includes(row.mode)
+    ) {
       // Invalid data is consumed without reaching Telegram.
       const claim = await db.prepare(
         "UPDATE native_chatgpt_publish_queue SET status = 'processing', updated_at = ? WHERE request_id = ? AND status = 'pending' AND expires_at > ?",
@@ -4957,9 +5108,19 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     }
 
     try {
-      const publisher = typeof deps.publish === "function" ? deps.publish : createFrasoPostDraftFromBridge;
       const publisherDeps = deps.publishDeps && typeof deps.publishDeps === "object" ? deps.publishDeps : deps;
-      const published = await publisher(env, postText, publisherDeps);
+      const published = isVideo
+        ? await (typeof deps.publishVideo === "function" ? deps.publishVideo : createFrasoVideoPostFromBridge)(
+          env,
+          postText,
+          videoUrl,
+          publisherDeps,
+        )
+        : await (typeof deps.publish === "function" ? deps.publish : createFrasoPostDraftFromBridge)(
+          env,
+          postText,
+          publisherDeps,
+        );
       const rawMessageId = Number(published?.messageId);
       const messageId = Number.isSafeInteger(rawMessageId) && rawMessageId > 0 ? rawMessageId : null;
 
@@ -5055,12 +5216,30 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
   }
 
   try {
-    const text = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
-    const sent = await callTelegramLookupApi(env, "sendMessage", {
-      chat_id: channelId,
-      text,
-      disable_web_page_preview: true,
-    }, deps);
+    const storedPayload = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
+    let videoPayload = null;
+    try {
+      const parsed = JSON.parse(storedPayload);
+      if (parsed && parsed.version === 1 && parsed.type === "video") videoPayload = parsed;
+    } catch {
+      // Existing text drafts are stored as plain UTF-8 text.
+    }
+    const sent = videoPayload
+      ? await (async () => {
+        if (
+          typeof videoPayload.caption !== "string" ||
+          !videoPayload.caption.trim() ||
+          videoPayload.caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
+          !isAllowedZskyVideoUrl(videoPayload.videoUrl)
+        ) throw new Error("fraso_video_payload_invalid");
+        const videoBytes = await downloadFrasoVideo(videoPayload.videoUrl, deps);
+        return sendFrasoTelegramVideo(env, channelId, videoPayload.caption, videoBytes, deps);
+      })()
+      : await callTelegramLookupApi(env, "sendMessage", {
+        chat_id: channelId,
+        text: storedPayload,
+        disable_web_page_preview: true,
+      }, deps);
     await db.prepare(
       "UPDATE native_channel_post_drafts SET status = 'sent', telegram_message_id = ?, published_at = ?, updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
     ).bind(Number(sent?.message_id || 0), nowSeconds, nowSeconds, postId, OWNER_SCOPE).run();
