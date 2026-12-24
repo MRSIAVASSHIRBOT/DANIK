@@ -17,7 +17,7 @@ const MINI_APP_HTML = `<!doctype html>
 <title>DANIK | فضای شخصی</title>
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f6f5fb;color:#292642;--bg:#f6f5fb;--surface:#fff;--surface-soft:#f8f7fc;--surface-raised:#fff;--text:#292642;--muted:#77748d;--line:#e7e4f0;--accent:#8978e8;--accent-strong:#5f4fc2;--accent-soft:#f0edff;--danger:#c15c73;--ok:#328775;--shadow:0 18px 48px rgba(48,39,89,.075);--shadow-soft:0 7px 22px rgba(48,39,89,.045)}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f6f5fb;color:#292642;--bg:#f6f5fb;--surface:#fff;--surface-soft:#f8f7fc;--surface-raised:#fff;--text:#292642;--muted:#6e6a83;--line:#e7e4f0;--accent:#8978e8;--accent-strong:#5f4fc2;--accent-soft:#f0edff;--danger:#b84c65;--ok:#287663;--shadow:0 18px 48px rgba(48,39,89,.075);--shadow-soft:0 7px 22px rgba(48,39,89,.045)}
 :root[data-theme="dark"]{color-scheme:dark;background:#13121f;color:#f2efff;--bg:#13121f;--surface:#1c1b2c;--surface-soft:#222137;--surface-raised:#29273e;--text:#f2efff;--muted:#aaa6c1;--line:rgba(202,194,255,.14);--accent:#b3a5ff;--accent-strong:#d2c9ff;--accent-soft:rgba(179,165,255,.14);--danger:#ff9aab;--ok:#84d9c2;--shadow:0 20px 55px rgba(0,0,0,.28);--shadow-soft:0 8px 26px rgba(0,0,0,.18)}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg);scroll-behavior:smooth}
@@ -50,7 +50,7 @@ h1 span{color:var(--accent-strong)}
 .hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
 .hero-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;border-radius:12px;padding:10px 15px;font-size:11px;font-weight:800;transition:transform .16s,border-color .16s,background .16s}
 .hero-button:active{transform:translateY(1px)}
-.hero-button.primary{border:1px solid var(--accent);background:var(--accent);color:#2f255c;box-shadow:0 7px 18px color-mix(in srgb,var(--accent) 23%,transparent)}
+.hero-button.primary{border:1px solid var(--accent);background:var(--accent);color:#211744;box-shadow:0 7px 18px color-mix(in srgb,var(--accent) 23%,transparent)}
 .hero-button.secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
 .hero-art{position:relative;min-height:170px;display:grid;place-items:center}
 .art-orbit{position:absolute;width:155px;height:155px;border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);border-radius:50%;box-shadow:0 0 0 17px color-mix(in srgb,var(--accent) 4%,transparent),0 0 0 37px color-mix(in srgb,var(--accent) 3%,transparent)}
@@ -107,7 +107,7 @@ h2{font-size:18px;line-height:1.5;margin:0;letter-spacing:-.25px}
 .entry-form input:focus,.entry-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
 .entry-form textarea{min-height:100px;resize:vertical;line-height:1.85}
 .primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;border-radius:11px;padding:10px 14px;font-size:10px;font-weight:800}
-.primary{border:1px solid var(--accent);background:var(--accent);color:#2f255c}
+.primary{border:1px solid var(--accent);background:var(--accent);color:#211744}
 .secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
 .secondary:hover{border-color:var(--accent);color:var(--accent-strong)}
 .danger{border-color:color-mix(in srgb,var(--danger) 35%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
