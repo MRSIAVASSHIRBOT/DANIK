@@ -1731,6 +1731,106 @@ async function handleOwnerPersonaCommand(env, message, deps, nowMs) {
   return { status: "persona_updated", response_style: responseStyle };
 }
 
+export async function getMiniAppOwnerAssistantSettings(env) {
+  if (!env?.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    throw new Error("owner_assistant_storage_unavailable");
+  }
+  const [model, responseStyle, sessions, activeSessionId] = await Promise.all([
+    selectedAiModel(env),
+    readOwnerResponseStyle(env),
+    listOwnerSessions(env),
+    getActiveOwnerSessionId(env),
+  ]);
+  return {
+    selectedModel: model || null,
+    availableModels: configuredAiModels(env),
+    responseStyle,
+    responseStyles: ["balanced", "concise", "technical"],
+    activeSessionId,
+    sessions: sessions.map(session => ({
+      id: session.session_id,
+      name: session.name,
+      createdAt: Number(session.created_at || 0),
+      updatedAt: Number(session.updated_at || 0),
+      active: session.session_id === activeSessionId,
+    })),
+    limits: {
+      maxSessions: MAX_OWNER_SESSIONS,
+      maxSessionNameChars: MAX_SESSION_NAME_CHARS,
+    },
+  };
+}
+
+export async function updateMiniAppOwnerAssistantSettings(env, input, nowMs = Date.now()) {
+  if (!env?.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    throw new Error("owner_assistant_storage_unavailable");
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.action !== "string") {
+    throw new Error("owner_assistant_input_invalid");
+  }
+  const nowSeconds = Math.floor(nowMs / 1000);
+
+  if (input.action === "model") {
+    const models = configuredAiModels(env);
+    if (Object.keys(input).sort().join(",") !== "action,value"
+      || typeof input.value !== "string" || !models.includes(input.value)) {
+      throw new Error("owner_assistant_model_not_allowed");
+    }
+    await env.NATIVE_DB.prepare(
+      "INSERT INTO native_model_preferences (owner_scope, model_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_scope) DO UPDATE SET model_id = excluded.model_id, updated_at = excluded.updated_at",
+    ).bind(OWNER_SCOPE, input.value, nowSeconds).run();
+  } else if (input.action === "style") {
+    if (Object.keys(input).sort().join(",") !== "action,value"
+      || typeof input.value !== "string"
+      || !["balanced", "concise", "technical"].includes(input.value)) {
+      throw new Error("owner_assistant_style_not_allowed");
+    }
+    await saveOwnerResponseStyle(env, input.value, nowMs);
+  } else if (input.action === "session.create") {
+    if (Object.keys(input).sort().join(",") !== "action,value") {
+      throw new Error("owner_assistant_input_invalid");
+    }
+    const name = typeof input.value === "string" ? input.value.trim() : "";
+    if (!name || name.length > MAX_SESSION_NAME_CHARS || /[\\u0000-\\u001f\\u007f]/.test(name)) {
+      throw new Error("owner_assistant_session_name_invalid");
+    }
+    const sessions = await listOwnerSessions(env);
+    if (sessions.length >= MAX_OWNER_SESSIONS) throw new Error("owner_assistant_session_limit");
+    const sessionId = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    await env.NATIVE_DB.prepare(
+      "INSERT INTO native_conversation_sessions (session_id, owner_scope, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    ).bind(sessionId, OWNER_SCOPE, name, nowSeconds, nowSeconds).run();
+    await setActiveOwnerSession(env, sessionId, nowSeconds);
+  } else if (input.action === "session.use") {
+    if (Object.keys(input).sort().join(",") !== "action,value"
+      || typeof input.value !== "string" || !/^(default|[a-f0-9]{12})$/.test(input.value)) {
+      throw new Error("owner_assistant_session_id_invalid");
+    }
+    const session = await env.NATIVE_DB.prepare(
+      "SELECT session_id FROM native_conversation_sessions WHERE owner_scope = ? AND session_id = ?",
+    ).bind(OWNER_SCOPE, input.value).first();
+    if (!session) throw new Error("owner_assistant_session_not_found");
+    await setActiveOwnerSession(env, input.value, nowSeconds);
+  } else if (input.action === "session.rename") {
+    if (Object.keys(input).sort().join(",") !== "action,name,session_id"
+      || typeof input.session_id !== "string" || !/^[a-f0-9]{12}$/.test(input.session_id)
+      || typeof input.name !== "string" || !input.name.trim()
+      || input.name.trim().length > MAX_SESSION_NAME_CHARS
+      || /[\\u0000-\\u001f\\u007f]/.test(input.name)) {
+      throw new Error("owner_assistant_session_rename_invalid");
+    }
+    const result = await env.NATIVE_DB.prepare(
+      "UPDATE native_conversation_sessions SET name = ?, updated_at = ? WHERE owner_scope = ? AND session_id = ?",
+    ).bind(input.name.trim(), nowSeconds, OWNER_SCOPE, input.session_id).run();
+    if (Number(result?.meta?.changes || 0) !== 1) throw new Error("owner_assistant_session_not_found");
+  } else {
+    throw new Error("owner_assistant_action_not_allowed");
+  }
+
+  return getMiniAppOwnerAssistantSettings(env);
+}
+
+
 function createRecordId() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 }
