@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 
 import worker from "../src/index.js";
 import { buildMiniAppPage } from "../src/mini_app.js";
-import { decryptConversationPayload } from "../src/native.js";
+import { decryptConversationPayload, decryptNativeTaskPayload } from "../src/native.js";
 
 const OWNER_ID = 123456789;
 const BOT_TOKEN = "123456789:" + "B".repeat(35);
@@ -52,6 +52,11 @@ class MiniAppD1 {
         if (sql.includes("SELECT model_id FROM native_model_preferences")) return db.modelId ? { model_id: db.modelId } : null;
         if (sql.includes("SELECT response_style FROM native_owner_preferences")) return { response_style: db.responseStyle };
         if (sql.includes("SELECT active_session_id FROM native_owner_session_state")) return { active_session_id: db.activeSessionId };
+        if (sql.includes("SELECT task_id FROM native_tasks")) {
+          const [taskId, scope] = this.values;
+          const row = db.tasks.find(item => item.task_id === taskId && item.owner_scope === scope);
+          return row ? { task_id: row.task_id } : null;
+        }
         if (sql.includes("SELECT session_id FROM native_conversation_sessions")) {
           const row = db.sessions.get(this.values[1]);
           return row && this.values[0] === "owner" ? { session_id: row.session_id } : null;
@@ -69,7 +74,7 @@ class MiniAppD1 {
         throw new Error("unexpected first query: " + sql);
       },
       async all() {
-        if (sql.includes("FROM native_tasks")) return { results: db.tasks.filter(row => row.owner_scope === "owner" && row.status === "open").slice(0, 20) };
+        if (sql.includes("FROM native_tasks")) return { results: db.tasks.filter(row => row.owner_scope === "owner").sort((a, b) => (a.status === b.status ? b.created_at - a.created_at : a.status === "open" ? -1 : 1)).slice(0, 100).map(row => ({ ...row })) };
         if (sql.includes("FROM native_memory_items")) return { results: db.memories.filter(row => row.owner_scope === "owner").slice(0, 20) };
         if (sql.includes("FROM native_reminders")) return { results: db.reminders.filter(row => row.owner_scope === "owner" && row.status === "pending").slice(0, 20) };
         if (sql.includes("FROM native_conversation_sessions")) return { results: [...db.sessions.values()].map(row => ({ ...row })) };
@@ -106,10 +111,16 @@ class MiniAppD1 {
           db.tasks.push({ task_id, owner_scope, title_ciphertext, status: "open", created_at, updated_at });
           return { meta: { changes: 1 } };
         }
-        if (sql.includes("UPDATE native_tasks SET status = 'done'")) {
-          const [updated_at, task_id, scope] = this.values;
-          const row = db.tasks.find(item => item.task_id === task_id && item.owner_scope === scope && item.status === "open");
-          if (row) { row.status = "done"; row.updated_at = updated_at; }
+        if (sql.includes("UPDATE native_tasks SET status = ?")) {
+          const [status, updated_at, task_id, scope] = this.values;
+          const row = db.tasks.find(item => item.task_id === task_id && item.owner_scope === scope);
+          if (row) { row.status = status; row.updated_at = updated_at; }
+          return { meta: { changes: row ? 1 : 0 } };
+        }
+        if (sql.includes("UPDATE native_tasks SET title_ciphertext = ?")) {
+          const [title_ciphertext, updated_at, task_id, scope] = this.values;
+          const row = db.tasks.find(item => item.task_id === task_id && item.owner_scope === scope);
+          if (row) { row.title_ciphertext = title_ciphertext; row.updated_at = updated_at; }
           return { meta: { changes: row ? 1 : 0 } };
         }
         if (sql.includes("INSERT INTO native_memory_items")) {
@@ -210,6 +221,12 @@ test("serves the Mini App with Telegram-only framing and no-store headers", asyn
   assert.match(html, /data-tool-form="json.validate"/);
   assert.match(html, /data-tool-form="wikipedia.curated_lookup"/);
   assert.match(html, /data-action="rename-session"/);
+  assert.match(html, /TASK PLANNER/);
+  assert.match(html, /id="task-priority"/);
+  assert.match(html, /id="task-category"/);
+  assert.match(html, /id="task-due"/);
+  assert.match(html, /id="task-filter"/);
+  assert.match(html, /id="task-search"/);
   assert.match(html, /form\[data-session-rename\]/);
   assert.match(response.headers.get("content-security-policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -432,6 +449,72 @@ test("runs only audited registered tools through the owner Mini App", async () =
   assert.equal(denied.status, 401);
 });
 
+test("task planner stores encrypted metadata, supports editing, deadlines, filters and reopening", async () => {
+  const env = createEnv();
+  const dueAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  let response = await call(env, "/mini-app/api/tasks", "POST", {
+    title: "تحویل پروژه شبکه", priority: "high", category: "project", due_at: dueAt,
+  });
+  assert.equal(response.status, 201);
+  const created = await response.json();
+  const row = env.NATIVE_DB.tasks.find(item => item.task_id === created.id);
+  assert.ok(row);
+  assert.notEqual(row.title_ciphertext, "تحویل پروژه شبکه");
+  assert.deepEqual(await decryptNativeTaskPayload(row.title_ciphertext, KEY), {
+    title: "تحویل پروژه شبکه",
+    priority: "high",
+    category: "project",
+    due_at: Math.floor(Date.parse(dueAt) / 1000),
+  });
+
+  response = await call(env, "/mini-app/api/dashboard");
+  let body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.tasks[0].priority, "high");
+  assert.equal(body.tasks[0].category, "project");
+  assert.equal(body.tasks[0].status, "open");
+
+  response = await call(env, "/mini-app/api/tasks/" + created.id, "PATCH", {
+    title: "تحویل نسخه نهایی پروژه شبکه",
+    priority: "normal",
+    category: "study",
+    due_at: null,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await decryptNativeTaskPayload(row.title_ciphertext, KEY), {
+    title: "تحویل نسخه نهایی پروژه شبکه",
+    priority: "normal",
+    category: "study",
+    due_at: null,
+  });
+
+  response = await call(env, "/mini-app/api/tasks/" + created.id, "PATCH", { status: "done" });
+  assert.equal(response.status, 200);
+  assert.equal(row.status, "done");
+  response = await call(env, "/mini-app/api/tasks/" + created.id, "PATCH", { status: "open" });
+  assert.equal(response.status, 200);
+  assert.equal(row.status, "open");
+
+  response = await call(env, "/mini-app/api/tasks", "POST", {
+    title: "کار نامعتبر", priority: "urgent", category: "project", due_at: null,
+  });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/tasks/" + created.id, "PATCH", { status: "deleted" });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/tasks/" + created.id, "PATCH", {
+    title: "x", priority: "normal", category: "unknown", due_at: null,
+  });
+  assert.equal(response.status, 400);
+  response = await call(env, "/mini-app/api/tasks/" + "ffffffff", "PATCH", {
+    title: "مورد ناموجود", priority: "normal", category: "study", due_at: null,
+  });
+  assert.equal(response.status, 404);
+  const denied = await call(env, "/mini-app/api/tasks", "POST", {
+    title: "مورد غیرمجاز", priority: "normal", category: "study", due_at: null,
+  }, initData(OWNER_ID + 1));
+  assert.equal(denied.status, 401);
+});
+
 test("creates encrypted tasks and memories and cancels reminders", async () => {
   const env = createEnv();
   const db = env.NATIVE_DB;
@@ -441,7 +524,9 @@ test("creates encrypted tasks and memories and cancels reminders", async () => {
   const taskId = (await response.json()).id;
   assert.equal(db.tasks.length, 1);
   assert.notEqual(db.tasks[0].title_ciphertext, "تمرین پایتون");
-  assert.equal(await decryptConversationPayload(db.tasks[0].title_ciphertext, KEY), "تمرین پایتون");
+  assert.deepEqual(await decryptNativeTaskPayload(db.tasks[0].title_ciphertext, KEY), {
+    title: "تمرین پایتون", priority: "normal", category: "other", due_at: null,
+  });
 
   response = await call(env, "/mini-app/api/tasks/" + taskId, "PATCH", { status: "done" });
   assert.equal(response.status, 200);
@@ -471,7 +556,7 @@ test("rejects invalid reminder times and oversized task titles", async () => {
   const env = createEnv();
   let response = await call(env, "/mini-app/api/reminders", "POST", { content: "past", due_at: new Date(Date.now() - 10_000).toISOString() });
   assert.equal(response.status, 400);
-  response = await call(env, "/mini-app/api/tasks", "POST", { title: "x".repeat(201) });
+  response = await call(env, "/mini-app/api/tasks", "POST", { title: "x".repeat(501) });
   assert.equal(response.status, 400);
 });
 

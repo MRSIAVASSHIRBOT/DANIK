@@ -1855,6 +1855,45 @@ export function parseReminderInput(text, nowMs = Date.now()) {
   return { dueAt: Math.floor(dueMs / 1000), content };
 }
 
+const NATIVE_TASK_PRIORITIES = new Set(["low", "normal", "high"]);
+const NATIVE_TASK_CATEGORIES = new Set(["study", "project", "work", "personal", "other"]);
+
+export function normalizeNativeTaskPayload(value) {
+  let payload = null;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        && parsed.schema === "danik.task.v1" && typeof parsed.title === "string") {
+        payload = parsed;
+      }
+    } catch { /* Older task rows contain the title as plain decrypted text. */ }
+  } else if (value && typeof value === "object" && !Array.isArray(value)) {
+    payload = value;
+  }
+
+  const title = typeof payload?.title === "string" ? payload.title.trim()
+    : typeof value === "string" ? value.trim() : "";
+  const priority = NATIVE_TASK_PRIORITIES.has(payload?.priority) ? payload.priority : "normal";
+  const category = NATIVE_TASK_CATEGORIES.has(payload?.category) ? payload.category : "other";
+  const dueAt = Number.isSafeInteger(payload?.due_at) && payload.due_at > 0 ? payload.due_at : null;
+  return { title, priority, category, due_at: dueAt };
+}
+
+export async function encryptNativeTaskPayload(value, encryptionKey) {
+  const normalized = normalizeNativeTaskPayload(value);
+  if (!normalized.title || normalized.title.length > MAX_TASK_TITLE_CHARS) {
+    throw new Error("native_task_title_invalid");
+  }
+  const serialized = JSON.stringify({ schema: "danik.task.v1", ...normalized });
+  return encryptConversationPayload(serialized, encryptionKey);
+}
+
+export async function decryptNativeTaskPayload(ciphertext, encryptionKey) {
+  const plaintext = await decryptConversationPayload(ciphertext, encryptionKey);
+  return normalizeNativeTaskPayload(plaintext);
+}
+
 async function handleTaskCommand(env, message, deps, nowMs) {
   const argument = commandArgumentText(message.text);
   const nowSeconds = Math.floor(nowMs / 1000);
@@ -1867,7 +1906,7 @@ async function handleTaskCommand(env, message, deps, nowMs) {
     return { status: "invalid_task" };
   }
   const taskId = createRecordId();
-  const ciphertext = await encryptConversationPayload(argument, env.QUEUE_ENCRYPTION_KEY);
+  const ciphertext = await encryptNativeTaskPayload({ title: argument }, env.QUEUE_ENCRYPTION_KEY);
   await env.NATIVE_DB.prepare(
     "INSERT INTO native_tasks (task_id, owner_scope, title_ciphertext, status, created_at, updated_at) VALUES (?, ?, ?, 'open', ?, ?)",
   ).bind(taskId, OWNER_SCOPE, ciphertext, nowSeconds, nowSeconds).run();
@@ -1886,8 +1925,10 @@ async function listTasks(env, message, deps) {
   }
   const lines = [];
   for (const row of rows) {
-    const title = await decryptConversationPayload(row.title_ciphertext, env.QUEUE_ENCRYPTION_KEY);
-    lines.push(`• ${row.task_id}: ${title}`);
+    const task = await decryptNativeTaskPayload(row.title_ciphertext, env.QUEUE_ENCRYPTION_KEY);
+    const priority = task.priority === "high" ? "مهم" : task.priority === "low" ? "کم‌اهمیت" : "معمولی";
+    const due = task.due_at ? " · موعد: " + formatUtcTimestamp(task.due_at) : "";
+    lines.push(`• ${row.task_id}: ${task.title} · ${priority}${due}`);
   }
   await reply(env, message.chatId, `وظایف باز:\n${lines.join("\n")}`, deps);
   return { status: "tasks_listed", count: rows.length };
