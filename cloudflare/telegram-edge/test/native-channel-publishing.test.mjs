@@ -49,7 +49,8 @@ class ChannelDraftD1 {
         if (sql.startsWith("UPDATE native_channel_post_drafts SET status = 'cancelled'")) {
           const [updatedAt, postId, ownerScope] = values;
           const row = db.rows.get(postId);
-          if (!row || row.owner_scope !== ownerScope || row.status !== "pending") return { meta: { changes: 0 } };
+          const expectedStatus = sql.includes("status = 'sending'") ? "sending" : "pending";
+          if (!row || row.owner_scope !== ownerScope || row.status !== expectedStatus) return { meta: { changes: 0 } };
           row.status = "cancelled";
           row.updated_at = updatedAt;
           return { meta: { changes: 1 } };
