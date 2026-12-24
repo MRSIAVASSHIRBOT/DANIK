@@ -55,7 +55,18 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "native_chatgpt_oauth_authorization_codes",
             "native_chatgpt_oauth_attempt_limits",
             "native_chatgpt_oauth_refresh_tokens",
+            "native_chatgpt_publish_queue",
         }
+
+        publish_queue_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(native_chatgpt_publish_queue)")
+        }
+        assert publish_queue_columns == {
+            "request_id", "wrapped_key", "iv", "ciphertext", "status",
+            "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at",
+        }
+        assert "plaintext" not in publish_queue_columns
 
         oauth_login_columns = {
             row[1]
@@ -183,6 +194,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             "idx_native_chatgpt_oauth_authorization_codes_expiry",
             "idx_native_chatgpt_oauth_attempt_limits_window",
             "idx_native_chatgpt_oauth_refresh_tokens_expiry",
+            "idx_native_chatgpt_publish_queue_status",
         }
 
         business_connection_columns = {
