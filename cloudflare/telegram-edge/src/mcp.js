@@ -418,7 +418,7 @@ export async function handleDANIKMcp(request, env, url = new URL(request.url)) {
       token_endpoint: ISSUER + "/oauth/token",
       token_endpoint_auth_methods_supported: ["none"],
       code_challenge_methods_supported: ["S256"],
-      scopes_supported: ["fraso:publish", "fraso:status"],
+      scopes_supported: ["fraso:publish", "fraso:status", "offline_access"],
     });
   }
   if (url.pathname === "/oauth/authorize" && request.method === "GET") return authorize(request, env, url);
