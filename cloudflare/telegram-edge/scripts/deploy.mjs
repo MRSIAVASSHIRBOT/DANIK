@@ -17,7 +17,6 @@ const expectedBindings = [
   ["ALLOWED_TELEGRAM_USER_ID", "plain_text"],
   ["BRIDGE_SHARED_SECRET", "secret_text"],
   ["CHATGPT_BRIDGE_SECRET", "secret_text"],
-  ["CHATGPT_PUBLISH_PRIVATE_JWK", "secret_text"],
   ["DB", "d1"],
   ["NATIVE_DB", "d1"],
   ["QUEUE_ENCRYPTION_KEY", "secret_text"],
