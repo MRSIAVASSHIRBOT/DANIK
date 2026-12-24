@@ -131,6 +131,16 @@ async function completeAuthorize(request, env) {
   if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") return oauthError("temporarily_unavailable", 503);
 
   const now = Math.floor(Date.now() / 1000);
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipHash = await sha256Hex(clientIp);
+  const windowStart = Math.floor(now / 60) * 60;
+  await env.NATIVE_DB.prepare(
+    "INSERT INTO native_chatgpt_oauth_attempt_limits (ip_hash, window_start, request_count) VALUES (?, ?, 1) ON CONFLICT(ip_hash) DO UPDATE SET request_count = CASE WHEN native_chatgpt_oauth_attempt_limits.window_start = excluded.window_start THEN native_chatgpt_oauth_attempt_limits.request_count + 1 ELSE 1 END, window_start = excluded.window_start",
+  ).bind(ipHash, windowStart).run();
+  const attempt = await env.NATIVE_DB.prepare(
+    "SELECT request_count FROM native_chatgpt_oauth_attempt_limits WHERE ip_hash = ?",
+  ).bind(ipHash).first();
+  if (Number(attempt?.request_count || 0) > 10) return oauthError("slow_down", 429);
   const loginHash = await sha256Hex(loginCode);
   const consumed = await env.NATIVE_DB.prepare(
     "UPDATE native_chatgpt_oauth_login_codes SET consumed_at = ? WHERE code_hash = ? AND owner_scope = 'owner' AND consumed_at IS NULL AND expires_at > ?",
@@ -360,7 +370,7 @@ export async function handleDANIKMcp(request, env, url = new URL(request.url)) {
   if (url.pathname === "/.well-known/oauth-authorization-server" && request.method === "GET") {
     return json({
       issuer: ISSUER,
-      authorization_response_iss_parameter_supported: true,
+      authorization_response_iss_parameter_supported: false,
       authorization_endpoint: ISSUER + "/oauth/authorize",
       token_endpoint: ISSUER + "/oauth/token",
       token_endpoint_auth_methods_supported: ["none"],
