@@ -63,10 +63,10 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             for row in database.execute("PRAGMA table_info(native_chatgpt_publish_queue)")
         }
         assert publish_queue_columns == {
-            "request_id", "wrapped_key", "iv", "ciphertext", "status",
+            "request_id", "mode", "payload_text", "status",
             "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at",
         }
-        assert "plaintext" not in publish_queue_columns
+        assert "wrapped_key" not in publish_queue_columns
 
         oauth_login_columns = {
             row[1]
