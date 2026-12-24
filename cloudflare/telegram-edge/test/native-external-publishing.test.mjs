@@ -35,23 +35,34 @@ class BridgeDraftD1 {
         throw new Error("unexpected bridge draft query: " + sql);
       },
       async run() {
-        if (!sql.startsWith("INSERT INTO native_channel_post_drafts")) {
-          throw new Error("unexpected bridge draft run query: " + sql);
+        if (sql.startsWith("INSERT INTO native_channel_post_drafts")) {
+          const [postId, ownerScope, ciphertext, expiresAt, createdAt, updatedAt] = values;
+          if (db.rows.has(postId)) return { meta: { changes: 0 } };
+          db.rows.set(postId, { post_id: postId, owner_scope: ownerScope, payload_ciphertext: ciphertext, status: "pending", telegram_message_id: null, expires_at: expiresAt, published_at: null, created_at: createdAt, updated_at: updatedAt });
+          return { meta: { changes: 1 } };
         }
-        const [postId, ownerScope, ciphertext, expiresAt, createdAt, updatedAt] = values;
-        if (db.rows.has(postId)) return { meta: { changes: 0 } };
-        db.rows.set(postId, {
-          post_id: postId,
-          owner_scope: ownerScope,
-          payload_ciphertext: ciphertext,
-          status: "pending",
-          telegram_message_id: null,
-          expires_at: expiresAt,
-          published_at: null,
-          created_at: createdAt,
-          updated_at: updatedAt,
-        });
-        return { meta: { changes: 1 } };
+        if (sql.includes("SET status = 'sending'")) {
+          const [updatedAt, postId, ownerScope, now] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "pending" || row.expires_at <= now) return { meta: { changes: 0 } };
+          row.status = "sending"; row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("SET status = 'sent'")) {
+          const [messageId, publishedAt, updatedAt, postId, ownerScope] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "sent"; row.telegram_message_id = messageId; row.published_at = publishedAt; row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("SET status = 'delivery_unknown'")) {
+          const [updatedAt, postId, ownerScope] = values;
+          const row = db.rows.get(postId);
+          if (!row || row.owner_scope !== ownerScope || row.status !== "sending") return { meta: { changes: 0 } };
+          row.status = "delivery_unknown"; row.updated_at = updatedAt;
+          return { meta: { changes: 1 } };
+        }
+        throw new Error("unexpected bridge draft run query: " + sql);
       },
     };
   }
@@ -75,29 +86,27 @@ function dependencies(calls) {
       if (method === "getChat") return { id: -1001234567890, type: "channel" };
       if (method === "getMe") return { id: 987654321 };
       if (method === "getChatMember") return { status: "administrator", can_post_messages: true };
+      if (method === "sendMessage") return { message_id: 555 };
       throw new Error("unexpected Telegram method: " + method);
     },
   };
 }
 
-test("external bridge creates the same encrypted owner-confirmed Fraso draft", async () => {
+test("external bridge publishes directly without owner confirmation", async () => {
   const db = new BridgeDraftD1();
   const env = environment(db);
   const calls = [];
   const result = await createFrasoPostDraftFromBridge(env, "پست آزمایشی از پل خارجی", dependencies(calls));
 
-  assert.equal(result.status, "post_draft_created");
+  assert.equal(result.status, "post_published");
+  assert.equal(result.messageId, 555);
+  assert.ok(result.postId);
   assert.equal(db.rows.size, 1);
   const row = [...db.rows.values()][0];
-  assert.equal(row.status, "pending");
+  assert.equal(row.status, "sent");
   assert.equal(await decryptConversationPayload(row.payload_ciphertext, KEY), "پست آزمایشی از پل خارجی");
-
-  const preview = calls.find(call => call.kind === "reply" && call.markup?.inline_keyboard);
-  assert.ok(preview);
-  assert.equal(preview.chatId, OWNER_ID);
-  assert.match(preview.text, /پیش‌نمایش پست کانال فراسو/);
-  assert.equal(preview.markup.inline_keyboard[0][0].callback_data.startsWith("elai:post:confirm:"), true);
-  assert.equal(calls.some(call => call.kind === "telegram" && call.params?.chat_id === "@MR_SIAVASH_IR_CIA_BOT" && call.method === "sendMessage"), false);
+  assert.equal(calls.some(call => call.kind === "telegram" && call.params?.chat_id === "@MR_SIAVASH_IR_CIA_BOT" && call.method === "sendMessage"), true);
+  assert.equal(calls.some(call => call.kind === "reply" && call.markup?.inline_keyboard), false);
 });
 
 test("external bridge draft status exposes only delivery metadata", async () => {
@@ -107,10 +116,10 @@ test("external bridge draft status exposes only delivery metadata", async () => 
   const created = await createFrasoPostDraftFromBridge(env, "متن", dependencies(calls));
   const status = await getFrasoPostDraftStatus(env, created.postId);
 
-  assert.equal(status.status, "pending");
+  assert.equal(status.status, "sent");
   assert.equal(status.expiresAt, NOW / 1000 + 15 * 60);
-  assert.equal(status.publishedAt, null);
-  assert.equal(status.telegramMessageId, null);
+  assert.equal(status.publishedAt, NOW / 1000);
+  assert.equal(status.telegramMessageId, 555);
 });
 
 test("external bridge rejects requests without its dedicated key", async () => {
