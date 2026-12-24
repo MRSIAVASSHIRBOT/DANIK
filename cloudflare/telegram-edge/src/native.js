@@ -1484,16 +1484,20 @@ const MAX_OWNER_MEMORY_CONTEXT_CHARS = 2400;
 
 async function readOwnerMemoryContext(env) {
   const result = await env.NATIVE_DB.prepare(
-    "SELECT content_ciphertext FROM native_memory_items WHERE owner_scope = ? ORDER BY created_at DESC LIMIT ?",
-  ).bind(OWNER_SCOPE, MAX_OWNER_MEMORY_ITEMS).all();
+    "SELECT content_ciphertext, created_at FROM native_memory_items WHERE owner_scope = ? ORDER BY created_at DESC LIMIT 20",
+  ).bind(OWNER_SCOPE).all();
   const rows = Array.isArray(result?.results) ? result.results : [];
+  const decoded = await Promise.all(rows.map(async row => ({
+    ...await decryptNativeMemoryPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY),
+    created_at: Number(row.created_at || 0),
+  })));
+  decoded.sort((left, right) => Number(right.pinned) - Number(left.pinned) || right.created_at - left.created_at);
   const notes = [];
   let remaining = MAX_OWNER_MEMORY_CONTEXT_CHARS;
-  for (const row of rows) {
+  for (const item of decoded.slice(0, MAX_OWNER_MEMORY_ITEMS)) {
     if (remaining <= 0) break;
-    const content = await decryptConversationPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY);
-    if (typeof content !== "string" || !content) continue;
-    const clipped = content.slice(0, Math.min(MAX_OWNER_MEMORY_ITEM_CHARS, remaining));
+    if (!item.content) continue;
+    const clipped = item.content.slice(0, Math.min(MAX_OWNER_MEMORY_ITEM_CHARS, remaining));
     if (!clipped) continue;
     notes.push("- " + clipped);
     remaining -= clipped.length;
@@ -1657,6 +1661,45 @@ async function runBusinessAutonomyAiWithFallback(env, model, input, deps) {
 
 const MAX_TASK_TITLE_CHARS = 500;
 const MAX_MEMORY_CHARS = 1200;
+const NATIVE_MEMORY_CATEGORIES = new Set(["personal", "study", "project", "preference", "idea", "other"]);
+
+export function normalizeNativeMemoryPayload(value) {
+  let payload = null;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        && parsed.schema === "danik.memory.v1" && typeof parsed.content === "string") {
+        payload = parsed;
+      }
+    } catch { /* Older memory rows contain only encrypted plain text. */ }
+  } else if (value && typeof value === "object" && !Array.isArray(value)) {
+    payload = value;
+  }
+
+  const content = typeof payload?.content === "string" ? payload.content.trim()
+    : typeof value === "string" ? value.trim() : "";
+  const category = NATIVE_MEMORY_CATEGORIES.has(payload?.category) ? payload.category : "other";
+  const pinned = payload?.pinned === true;
+  return { content, category, pinned };
+}
+
+export async function encryptNativeMemoryPayload(value, encryptionKey) {
+  const normalized = normalizeNativeMemoryPayload(value);
+  if (!normalized.content || normalized.content.length > MAX_MEMORY_CHARS) {
+    throw new Error("native_memory_content_invalid");
+  }
+  return encryptConversationPayload(
+    JSON.stringify({ schema: "danik.memory.v1", ...normalized }),
+    encryptionKey,
+  );
+}
+
+export async function decryptNativeMemoryPayload(ciphertext, encryptionKey) {
+  const plaintext = await decryptConversationPayload(ciphertext, encryptionKey);
+  return normalizeNativeMemoryPayload(plaintext);
+}
+
 const MAX_REMINDER_CHARS = 800;
 const MAX_REMINDER_AHEAD_SECONDS = 365 * 24 * 60 * 60;
 
@@ -1958,7 +2001,10 @@ async function saveMemory(env, message, deps, nowMs) {
     return { status: "invalid_memory" };
   }
   const memoryId = createRecordId();
-  const ciphertext = await encryptConversationPayload(content, env.QUEUE_ENCRYPTION_KEY);
+  const ciphertext = await encryptNativeMemoryPayload(
+    { content, category: "other", pinned: false },
+    env.QUEUE_ENCRYPTION_KEY,
+  );
   await env.NATIVE_DB.prepare(
     "INSERT INTO native_memory_items (memory_id, owner_scope, content_ciphertext, created_at) VALUES (?, ?, ?, ?)",
   ).bind(memoryId, OWNER_SCOPE, ciphertext, Math.floor(nowMs / 1000)).run();
@@ -1977,8 +2023,9 @@ async function listMemories(env, message, deps) {
   }
   const lines = [];
   for (const row of rows) {
-    const content = await decryptConversationPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY);
-    lines.push(`• ${row.memory_id}: ${content}`);
+    const item = await decryptNativeMemoryPayload(row.content_ciphertext, env.QUEUE_ENCRYPTION_KEY);
+    const pin = item.pinned ? " 📌" : "";
+    lines.push(`• ${row.memory_id}: ${item.content} [${item.category}]${pin}`);
   }
   await reply(env, message.chatId, `یادداشت‌های امن:\n${lines.join("\n")}`, deps);
   return { status: "memories_listed", count: rows.length };

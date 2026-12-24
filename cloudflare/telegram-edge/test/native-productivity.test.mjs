@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   decryptConversationPayload,
   decryptNativeTaskPayload,
+  decryptNativeMemoryPayload,
   handleNativeTelegramUpdate,
   runNativeScheduled,
 } from "../src/native.js";
@@ -189,7 +190,9 @@ test("stores, lists, and forgets encrypted memory entries", async () => {
 
   assert.equal((await handleNativeTelegramUpdate(env, update("/memory ترجیح من توضیح فارسی است"), deps)).status, "memory_saved");
   assert.equal(db.memories.length, 1);
-  assert.equal(await decryptConversationPayload(db.memories[0].content_ciphertext, KEY), "ترجیح من توضیح فارسی است");
+  assert.deepEqual(await decryptNativeMemoryPayload(db.memories[0].content_ciphertext, KEY), {
+    content: "ترجیح من توضیح فارسی است", category: "other", pinned: false,
+  });
 
   assert.equal((await handleNativeTelegramUpdate(env, update("/memories", 9002), deps)).status, "memories_listed");
   assert.match(sent.at(-1), /توضیح فارسی/);

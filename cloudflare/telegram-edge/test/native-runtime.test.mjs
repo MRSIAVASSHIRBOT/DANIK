@@ -9,6 +9,7 @@ import {
   buildAiMessages,
   decryptConversationPayload,
   encryptConversationPayload,
+  encryptNativeMemoryPayload,
   handleNativeTelegramCallback,
   handleNativeTelegramUpdate,
   parseNativeCommand,
@@ -1835,6 +1836,40 @@ test("injects encrypted owner memories into private AI context but never into pu
   });
   assert.equal(publicResult.status, "replied");
   assert.equal(JSON.stringify(publicInput.messages).includes(savedNote), false);
+});
+
+test("pinned encrypted notes are prioritized in owner AI memory context", async () => {
+  const db = new MemoryD1();
+  db.memoryItems.push(
+    {
+      owner_scope: "owner",
+      content_ciphertext: await encryptNativeMemoryPayload({
+        content: "یادداشت قدیمی و عادی",
+        category: "other",
+        pinned: false,
+      }, KEY),
+      created_at: 300,
+    },
+    {
+      owner_scope: "owner",
+      content_ciphertext: await encryptNativeMemoryPayload({
+        content: "ترجیح مهم سنجاق‌شده",
+        category: "preference",
+        pinned: true,
+      }, KEY),
+      created_at: 100,
+    },
+  );
+  let modelInput;
+  await handleNativeTelegramUpdate(environment(db), update("سؤال درباره ترجیحات"), {
+    sendMessage: async () => {},
+    runAI: async (_env, _model, input) => {
+      modelInput = input;
+      return { response: "پاسخ" };
+    },
+  });
+  const memoryMessage = modelInput.messages[1].content;
+  assert.ok(memoryMessage.indexOf("ترجیح مهم سنجاق‌شده") < memoryMessage.indexOf("یادداشت قدیمی و عادی"));
 });
 
 test("saved owner memory context is bounded before it reaches the model", async () => {
