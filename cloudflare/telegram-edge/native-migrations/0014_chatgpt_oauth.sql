@@ -24,3 +24,12 @@ CREATE TABLE IF NOT EXISTS native_chatgpt_oauth_authorization_codes (
 
 CREATE INDEX IF NOT EXISTS idx_native_chatgpt_oauth_authorization_codes_expiry
   ON native_chatgpt_oauth_authorization_codes(expires_at);
+
+CREATE TABLE IF NOT EXISTS native_chatgpt_oauth_attempt_limits (
+  ip_hash TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  request_count INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_native_chatgpt_oauth_attempt_limits_window
+  ON native_chatgpt_oauth_attempt_limits(window_start);
