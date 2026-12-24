@@ -476,8 +476,8 @@ async function answerNativeInlineQuery(env, inlineQueryId, results, deps) {
   if (!response.ok || !data?.ok) throw new Error("telegram_inline_answer_failed");
 }
 
-export async function encryptConversationPayload(plaintext, encodedKey) {
-  if (typeof plaintext !== "string" || plaintext.length > MAX_REPLY_CHARS) {
+export async function encryptConversationPayload(plaintext, encodedKey, maximumCharacters = MAX_REPLY_CHARS) {
+  if (typeof plaintext !== "string" || plaintext.length > maximumCharacters) {
     throw new Error("conversation_payload_invalid");
   }
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -4043,7 +4043,7 @@ async function handleNativeBusinessQuickCommand(env, message, deps, nowMs) {
       await reply(env, message.chatId, "حداکثر ۲۰ پاسخ آماده می‌توانی ذخیره کنی.", deps);
       return { status: "business_quick_reply_limit" };
     }
-    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY);
+    const ciphertext = await encryptConversationPayload(text, env.QUEUE_ENCRYPTION_KEY, FRASO_POST_MAX_CHARS);
     await env.NATIVE_DB.prepare(
       "INSERT INTO native_business_quick_replies (owner_scope,shortcut_key,text_ciphertext,created_at,updated_at) " +
       "VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_scope,shortcut_key) DO UPDATE SET " +
