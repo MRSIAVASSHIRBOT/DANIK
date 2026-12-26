@@ -1795,6 +1795,139 @@ async function handleExternalFrasoBridge(request, env, url) {
   return json({ error: "method_not_allowed" }, 405);
 }
 
+
+function isAllowedKheradvarZskyMediaUrl(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+    return url.protocol === "https:" &&
+      (hostname === "zsky.ai" || hostname.endsWith(".zsky.ai")) &&
+      (!url.port || url.port === "443") &&
+      !url.username && !url.password && !url.hash &&
+      url.href.length <= 2048;
+  } catch {
+    return false;
+  }
+}
+
+async function handleKheradvarPublishQueue(request, env, url) {
+  if (typeof env.KHERADVAR_PUBLISH_SECRET !== "string" || env.KHERADVAR_PUBLISH_SECRET.length < 32) {
+    return json({ error: "publisher_not_configured" }, 503);
+  }
+  const suppliedKey = request.headers.get("X-KHERADVAR-PUBLISH-KEY") || "";
+  if (!constantTimeEqual(suppliedKey, env.KHERADVAR_PUBLISH_SECRET)) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    return json({ error: "storage_unavailable" }, 503);
+  }
+  if (
+    typeof env.QUEUE_ENCRYPTION_KEY !== "string" ||
+    !Number.isSafeInteger(Number(env.ALLOWED_TELEGRAM_USER_ID)) ||
+    Number(env.ALLOWED_TELEGRAM_USER_ID) <= 0 ||
+    typeof env.FRASO_CHANNEL_ID !== "string" ||
+    !env.FRASO_CHANNEL_ID.trim()
+  ) {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+  try {
+    await queueKey(env);
+  } catch {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+
+  const statusMatch = /^\/external\/kheradvar\/publish-queue\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+  if (request.method === "GET" && statusMatch) {
+    try {
+      const row = await env.NATIVE_DB.prepare(
+        "SELECT request_id, status, result_code, telegram_message_id, expires_at, updated_at FROM native_chatgpt_publish_queue WHERE request_id = ?",
+      ).bind(statusMatch[1].toLowerCase()).first();
+      if (!row) return json({ error: "request_not_found" }, 404);
+      return json({
+        ok: true,
+        request_id: String(row.request_id),
+        status: String(row.status),
+        result_code: row.result_code == null ? null : String(row.result_code),
+        telegram_message_id: row.telegram_message_id == null ? null : Number(row.telegram_message_id),
+        expires_at: Number(row.expires_at),
+        updated_at: Number(row.updated_at),
+      });
+    } catch {
+      return json({ error: "status_unavailable" }, 503);
+    }
+  }
+
+  if (request.method !== "POST" || url.pathname !== "/external/kheradvar/publish-queue") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
+  const parsed = await readBoundedJson(request);
+  if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+  const value = parsed.value;
+  const allowedKeys = new Set(["request_id", "text", "video_url", "image_url"]);
+  if (
+    Object.keys(value).some((key) => !allowedKeys.has(key)) ||
+    !Object.prototype.hasOwnProperty.call(value, "request_id") ||
+    !Object.prototype.hasOwnProperty.call(value, "text")
+  ) {
+    return json({ error: "invalid_payload" }, 400);
+  }
+  const requestId = typeof value.request_id === "string" ? value.request_id.toLowerCase() : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)) {
+    return json({ error: "invalid_request_id" }, 400);
+  }
+  const text = value.text;
+  const videoUrl = Object.prototype.hasOwnProperty.call(value, "video_url") ? value.video_url : null;
+  const imageUrl = Object.prototype.hasOwnProperty.call(value, "image_url") ? value.image_url : null;
+  if (
+    typeof text !== "string" ||
+    !text.trim() ||
+    text.includes("\u0000") ||
+    (videoUrl !== null && imageUrl !== null) ||
+    (videoUrl !== null && !isAllowedKheradvarZskyMediaUrl(videoUrl)) ||
+    (imageUrl !== null && !isAllowedKheradvarZskyMediaUrl(imageUrl)) ||
+    (videoUrl !== null && text.length > 1024) ||
+    (imageUrl !== null && text.length > 1024) ||
+    (videoUrl === null && imageUrl === null && text.length > 3800)
+  ) {
+    return json({ error: "invalid_publish_payload" }, 400);
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expiresAt = nowSeconds + 15 * 60;
+  try {
+    const inserted = await env.NATIVE_DB.prepare(
+      "INSERT OR IGNORE INTO native_chatgpt_publish_queue (request_id, mode, payload_text, video_url, image_url, status, expires_at, created_at, updated_at) VALUES (?, 'publish', ?, ?, ?, 'pending', ?, ?, ?)",
+    ).bind(requestId, text, videoUrl, imageUrl, expiresAt, nowSeconds, nowSeconds).run();
+    const row = await env.NATIVE_DB.prepare(
+      "SELECT request_id, mode, payload_text, video_url, image_url, status, result_code, telegram_message_id, expires_at, created_at, updated_at FROM native_chatgpt_publish_queue WHERE request_id = ?",
+    ).bind(requestId).first();
+    if (!row) return json({ error: "queue_write_unconfirmed" }, 503);
+
+    const isPending = row.status === "pending" || row.status === "processing";
+    if (
+      isPending &&
+      (row.mode !== "publish" ||
+        row.payload_text !== text ||
+        (row.video_url == null ? null : String(row.video_url)) !== videoUrl ||
+        (row.image_url == null ? null : String(row.image_url)) !== imageUrl)
+    ) {
+      return json({ error: "idempotency_key_reused_with_different_payload" }, 409);
+    }
+    const created = Number(inserted?.meta?.changes || 0) === 1;
+    return json({
+      ok: true,
+      request_id: requestId,
+      status: String(row.status),
+      duplicate: !created,
+      expires_at: Number(row.expires_at),
+      telegram_message_id: row.telegram_message_id == null ? null : Number(row.telegram_message_id),
+    }, created ? 202 : 200);
+  } catch {
+    return json({ error: "queue_write_unavailable" }, 503);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1822,6 +1955,9 @@ export default {
       } catch {
         return json({ error: "audio_output_unavailable" }, 502);
       }
+    }
+    if (url.pathname === "/external/kheradvar/publish-queue" || url.pathname.startsWith("/external/kheradvar/publish-queue/")) {
+      return await handleKheradvarPublishQueue(request, env, url);
     }
     if (url.pathname === "/external/fraso/drafts" || url.pathname.startsWith("/external/fraso/drafts/")) {
       return await handleExternalFrasoBridge(request, env, url);
