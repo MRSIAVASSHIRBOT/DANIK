@@ -166,11 +166,11 @@ The test suite uses an in-memory D1 double and mocked Telegram API. It does not 
 
 KHERADVAR may submit owner-authorized Telegram content to DANIK through the dedicated server-to-server queue ingress:
 
-- `POST /external/kheradvar/publish-queue` with `X-KHERADVAR-PUBLISH-KEY` and a JSON body containing a caller-generated UUID `request_id`, `text`, and optionally one ZSky-hosted `video_url` or `image_url`.
+- `POST /external/kheradvar/publish-queue` with `X-KHERADVAR-PUBLISH-KEY` and a JSON body containing a caller-generated UUID `request_id` and `text` (text-only; media handoff is not exposed by this endpoint).
 - `GET /external/kheradvar/publish-queue/{request_id}` returns delivery state and the Telegram message ID only; it never returns the post text or media URL.
 - The endpoint writes to the existing `native_chatgpt_publish_queue`; the scheduled DANIK Worker remains the only component that calls Telegram Bot API.
 - Reusing a request ID never creates a second queue item. Reusing a pending/processing request ID with different content returns a conflict. Terminal status is read back without replay.
-- Queue requests expire after 15 minutes. Text-only posts are limited to 3,800 characters; media captions are limited to 1,024 characters. Media URLs must use HTTPS ZSky hosts, and a request cannot include both image and video.
+- Queue requests expire after 15 minutes. Text posts are limited to 3,800 characters. Unknown fields, media URLs and media payloads are rejected.
 - A successful enqueue response means `pending`, not published. Publication is complete only when the queue reports `sent` with a Telegram message ID. `delivery_unknown` is terminal for automatic processing and must never be retried automatically.
 
 The endpoint requires the separate `KHERADVAR_PUBLISH_SECRET` Worker secret (minimum 32 characters). It must not reuse `CHATGPT_BRIDGE_SECRET`, `BRIDGE_SHARED_SECRET`, Telegram credentials, or the queue encryption key. The queue's existing Native D1 binding, migrations 0016–0018, owner identity, channel configuration and encryption key must be ready. Configure edge rate limiting before production use. No production secret, D1 row, Worker deployment, webhook or Telegram message is changed by source-code work alone.
