@@ -295,3 +295,28 @@ test("failed image download is marked cancelled before any Telegram send attempt
   assert.equal([...db.rows.values()][0].status, "cancelled");
   assert.equal(calls.some((call) => call.kind === "sendPhoto"), false);
 });
+
+
+test("invalid image bytes are rejected before Telegram sendPhoto", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls, {
+    downloadImage: async () => new Uint8Array(16),
+    sendPhoto: async () => {
+      calls.push({ kind: "sendPhoto" });
+      return { message_id: 781 };
+    },
+  });
+
+  const result = await createFrasoImagePostFromBridge(
+    env,
+    "کپشن تصویر فراسو",
+    "https://cdn.zsky.ai/outputs/invalid-image.bin",
+    deps,
+  );
+
+  assert.equal(result.status, "image_source_failed");
+  assert.equal([...db.rows.values()][0].status, "cancelled");
+  assert.equal(calls.some((call) => call.kind === "sendPhoto"), false);
+});
