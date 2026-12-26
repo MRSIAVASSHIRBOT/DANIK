@@ -5383,11 +5383,11 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
   }
 
   let sendAttemptStarted = false;
+  let mediaKind = "text";
   try {
     const storedPayload = await decryptConversationPayload(row.payload_ciphertext, env.QUEUE_ENCRYPTION_KEY);
     let imagePayload = null;
     let videoPayload = null;
-    let mediaKind = "text";
     if (storedPayload.startsWith(FRASO_IMAGE_PAYLOAD_PREFIX)) {
       mediaKind = "image";
       const parsed = JSON.parse(storedPayload.slice(FRASO_IMAGE_PAYLOAD_PREFIX.length));
