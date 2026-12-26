@@ -301,3 +301,21 @@ test("ambiguous image delivery is quarantined and never retried", async () => {
   assert.equal(db.rows.get(request.request_id).payload_text, null);
   assert.equal(db.rows.get(request.request_id).image_url, null);
 });
+
+test("published response without a Telegram message ID is quarantined and never retried", async () => {
+  const request = row("publish", "رسید انتشار ناقص");
+  const db = new QueueD1([request]);
+  let publishCalls = 0;
+  const deps = {
+    publish: async () => { publishCalls++; return { status: "post_published" }; },
+  };
+
+  await processChatGPTPublishQueue(environment(db), NOW, deps);
+  await processChatGPTPublishQueue(environment(db), NOW + 60_000, deps);
+
+  assert.equal(publishCalls, 1);
+  assert.equal(db.rows.get(request.request_id).status, "delivery_unknown");
+  assert.equal(db.rows.get(request.request_id).result_code, "missing_message_id_receipt");
+  assert.equal(db.rows.get(request.request_id).telegram_message_id, null);
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+});
