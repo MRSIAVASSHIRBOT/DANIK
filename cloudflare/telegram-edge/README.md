@@ -169,3 +169,9 @@ The owner-only ChatGPT publishing inbox can carry either a text post or a short 
 The video path downloads the generated MP4 with redirects disabled and a 20 MB streamed size ceiling, then uploads it to Telegram with `sendVideo` and a caption capped at 1,024 characters. Video metadata is encrypted in the existing channel-draft payload. An ambiguous Telegram result is quarantined as `delivery_unknown` and is never automatically retried, to avoid duplicate posts. Text-only publishing continues to use `sendMessage` unchanged.
 
 The additive Native D1 migration is `native-migrations/0017_chatgpt_video_publish_queue.sql`. Production deployment checks for the `video_url` column and applies the migration only when it is absent.
+
+### Image + caption publishing
+
+The same queue also accepts an optional `image_url` for an image post with a caption. Image URLs are restricted to HTTPS ZSky hosts, redirects are rejected, the streamed download is capped at 10 MB, and the downloaded bytes must match JPEG, PNG or WebP signatures before upload through Telegram `sendPhoto`. The caption uses Telegram's 1,024-character media-caption limit. Image metadata is encrypted in the existing channel-draft payload, and the temporary queue URL is cleared on every terminal outcome.
+
+A request cannot contain both `image_url` and `video_url`. Text-only and video requests remain compatible with their existing queue shape and publishing methods. The additive Native D1 migration is `native-migrations/0018_chatgpt_image_publish_queue.sql`; production deployment checks for the `image_url` column and applies the migration only when it is absent.
