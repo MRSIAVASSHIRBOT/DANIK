@@ -370,6 +370,38 @@ if (!["request_id", "mode", "payload_text", "video_url", "status", "result_code"
 }
 console.log("Native ChatGPT video-publish queue migration 0017 applied or already present and verified on NATIVE_DB.");
 
+// Migration 0018 is additive and repeatable only after inspecting the live
+// schema. Keep old text/video rows valid while adding the optional image URL.
+const chatgptImageQueueBefore = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptImageQueueBeforeColumns = new Set((chatgptImageQueueBefore?.[0]?.results || []).map((column) => column.name));
+if (!chatgptImageQueueBeforeColumns.has("image_url")) {
+  const chatgptImageQueueMigrationSql = readFileSync(resolve("native-migrations/0018_chatgpt_image_publish_queue.sql"), "utf8");
+  if (!chatgptImageQueueMigrationSql.trim()) throw new Error("ChatGPT image-queue migration is empty.");
+  const chatgptImageQueueMigrationResult = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: chatgptImageQueueMigrationSql },
+  );
+  if (!Array.isArray(chatgptImageQueueMigrationResult) || chatgptImageQueueMigrationResult.some((statement) => statement?.success !== true)) {
+    throw new Error("ChatGPT image-queue migration did not complete successfully; Worker deployment stopped safely.");
+  }
+}
+const chatgptImageQueueAfter = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const chatgptImageQueueAfterColumns = new Set((chatgptImageQueueAfter?.[0]?.results || []).map((column) => column.name));
+if (!["request_id", "mode", "payload_text", "video_url", "image_url", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => chatgptImageQueueAfterColumns.has(column))) {
+  throw new Error("ChatGPT image-publish queue schema verification failed; Worker deployment stopped safely.");
+}
+console.log("Native ChatGPT image-publish queue migration 0018 applied or already present and verified on NATIVE_DB.");
+
+
 
 
 
