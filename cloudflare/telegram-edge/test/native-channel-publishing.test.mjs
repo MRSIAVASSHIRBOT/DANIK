@@ -263,7 +263,7 @@ test("owner image post publishes through sendPhoto and stores encrypted caption 
   const row = [...db.rows.values()][0];
   assert.equal(row.status, "sent");
   const storedPayload = await decryptConversationPayload(row.payload_ciphertext, KEY);
-  const imageMarker = "\\u0000FRASO_IMAGE_V1:";
+  const imageMarker = "\u0000FRASO_IMAGE_V1:";
   assert.equal(storedPayload.startsWith(imageMarker), true);
   const payload = JSON.parse(storedPayload.slice(imageMarker.length));
   assert.deepEqual(payload, { version: 1, type: "image", caption, imageUrl });
