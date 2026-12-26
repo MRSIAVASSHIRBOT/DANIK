@@ -1837,7 +1837,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
     return json({ error: "publisher_not_ready" }, 503);
   }
 
-  const statusMatch = /^\\/external\\/kheradvar\\/publish-queue\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+  const statusMatch = /^\/external\/kheradvar\/publish-queue\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
   if (request.method === "GET" && statusMatch) {
     try {
       const row = await env.NATIVE_DB.prepare(
@@ -1882,7 +1882,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
   if (
     typeof text !== "string" ||
     !text.trim() ||
-    text.includes("\\u0000") ||
+    text.includes("\u0000") ||
     (videoUrl !== null && imageUrl !== null) ||
     (videoUrl !== null && !isAllowedKheradvarZskyMediaUrl(videoUrl)) ||
     (imageUrl !== null && !isAllowedKheradvarZskyMediaUrl(imageUrl)) ||
