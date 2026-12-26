@@ -45,6 +45,7 @@ The owner-controlled KHERADVAR backend can enqueue a Telegram publication withou
 - `POST /external/kheradvar/publish-queue` requires the dedicated `X-KHERADVAR-PUBLISH-KEY` header and a strict JSON body: `request_id` (UUID) and `text` only. Media fields are rejected.
 - The endpoint writes a short-lived `pending` record to the existing `native_chatgpt_publish_queue`. The one-minute scheduled Worker consumes it through the same existing Telegram publisher, target-channel permission checks and delivery-unknown quarantine.
 - `GET /external/kheradvar/publish-queue/{request_id}` returns only the request ID, status, result code, Telegram message ID and timestamps. It never returns post text or media URLs.
+- Status reads require only the dedicated secret and Native D1 binding; they remain available for reconciliation even if publisher readiness settings (channel, owner or queue key) are temporarily unavailable.
 - Request IDs are idempotency keys. A repeated identical pending request returns its existing state; a different text payload under the same pending ID is rejected with 409. A terminal request is never reinserted or replayed.
 - Queue TTL is 15 minutes. Text payloads allow up to 3,800 characters. This ingress is deliberately text-only; media handoff requires a separately reviewed, provider-neutral contract.
 - `202 pending` means queued only. A publication is successful only when status is `sent` and `telegram_message_id` is present. `delivery_unknown` must be reconciled manually and is never automatically retried.

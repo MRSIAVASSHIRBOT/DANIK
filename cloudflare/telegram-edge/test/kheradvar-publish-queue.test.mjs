@@ -140,11 +140,15 @@ test("KHERADVAR status endpoint returns the real sent receipt without returning 
   row.payload_text = null;
   row.updated_at += 1;
 
+  const statusEnv = {
+    KHERADVAR_PUBLISH_SECRET: SECRET,
+    NATIVE_DB: env.NATIVE_DB,
+  };
   const response = await worker.fetch(
     new Request("https://danik.example/external/kheradvar/publish-queue/" + REQUEST_ID, {
       headers: { "X-KHERADVAR-PUBLISH-KEY": SECRET },
     }),
-    env,
+    statusEnv,
   );
   const body = await response.json();
 
