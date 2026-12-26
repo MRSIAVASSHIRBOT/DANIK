@@ -1807,21 +1807,6 @@ async function handleKheradvarPublishQueue(request, env, url) {
   if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
     return json({ error: "storage_unavailable" }, 503);
   }
-  if (
-    typeof env.QUEUE_ENCRYPTION_KEY !== "string" ||
-    !Number.isSafeInteger(Number(env.ALLOWED_TELEGRAM_USER_ID)) ||
-    Number(env.ALLOWED_TELEGRAM_USER_ID) <= 0 ||
-    typeof env.FRASO_CHANNEL_ID !== "string" ||
-    !env.FRASO_CHANNEL_ID.trim()
-  ) {
-    return json({ error: "publisher_not_ready" }, 503);
-  }
-  try {
-    await queueKey(env);
-  } catch {
-    return json({ error: "publisher_not_ready" }, 503);
-  }
-
   const statusMatch = /^\/external\/kheradvar\/publish-queue\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
   if (request.method === "GET" && statusMatch) {
     try {
@@ -1846,6 +1831,21 @@ async function handleKheradvarPublishQueue(request, env, url) {
   if (request.method !== "POST" || url.pathname !== "/external/kheradvar/publish-queue") {
     return json({ error: "method_not_allowed" }, 405);
   }
+  if (
+    typeof env.QUEUE_ENCRYPTION_KEY !== "string" ||
+    !Number.isSafeInteger(Number(env.ALLOWED_TELEGRAM_USER_ID)) ||
+    Number(env.ALLOWED_TELEGRAM_USER_ID) <= 0 ||
+    typeof env.FRASO_CHANNEL_ID !== "string" ||
+    !env.FRASO_CHANNEL_ID.trim()
+  ) {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+  try {
+    await queueKey(env);
+  } catch {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+
   const parsed = await readBoundedJson(request);
   if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
   const value = parsed.value;
