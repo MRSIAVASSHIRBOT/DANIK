@@ -17,14 +17,14 @@ class FakeNativeDb {
         return {
           async run() {
             if (sql.startsWith("INSERT OR IGNORE INTO native_chatgpt_publish_queue")) {
-              const [requestId, text, videoUrl, imageUrl, expiresAt, createdAt, updatedAt] = values;
+              const [requestId, text, expiresAt, createdAt, updatedAt] = values;
               if (db.rows.has(requestId)) return { meta: { changes: 0 } };
               db.rows.set(requestId, {
                 request_id: requestId,
                 mode: "publish",
                 payload_text: text,
-                video_url: videoUrl,
-                image_url: imageUrl,
+                video_url: null,
+                image_url: null,
                 status: "pending",
                 result_code: null,
                 telegram_message_id: null,
