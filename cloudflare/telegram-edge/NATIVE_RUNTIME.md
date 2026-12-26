@@ -38,6 +38,25 @@ The API is a backend adapter, not yet a ChatGPT-connected app. A remote MCP adap
 
 The owner-authenticated Telegram Mini App at `/app` also includes a **Fraso Studio** tab. It uses the verified Telegram Web App session (owner ID is checked server-side), creates drafts through the same encrypted workflow, and displays delivery status. This is the interactive web-console fallback when a ChatGPT custom-app connection is unavailable; it does not expose a bridge key to browser JavaScript.
 
+## KHERADVAR server-to-server publishing ingress
+
+The owner-controlled KHERADVAR backend can enqueue a Telegram publication without holding Telegram credentials or calling the Telegram Bot API.
+
+- `POST /external/kheradvar/publish-queue` requires the dedicated `X-KHERADVAR-PUBLISH-KEY` header and a strict JSON body: `request_id` (UUID), `text`, and optionally exactly one of `video_url` or `image_url`.
+- The endpoint writes a short-lived `pending` record to the existing `native_chatgpt_publish_queue`. The one-minute scheduled Worker consumes it through the same existing Telegram publisher, target-channel permission checks and delivery-unknown quarantine.
+- `GET /external/kheradvar/publish-queue/{request_id}` returns only the request ID, status, result code, Telegram message ID and timestamps. It never returns post text or media URLs.
+- Request IDs are idempotency keys. A repeated identical pending request returns its existing state; a different payload under the same pending ID is rejected with 409. A terminal request is never reinserted or replayed.
+- Queue TTL is 15 minutes. Text-only payloads allow up to 3,800 characters; image/video captions allow up to 1,024 characters. Media URLs must be HTTPS on `zsky.ai` or a subdomain, and image/video are mutually exclusive.
+- `202 pending` means queued only. A publication is successful only when status is `sent` and `telegram_message_id` is present. `delivery_unknown` must be reconciled manually and is never automatically retried.
+
+Configuration:
+- Add a unique `KHERADVAR_PUBLISH_SECRET` of at least 32 characters to the Worker secret store.
+- Keep it separate from `CHATGPT_BRIDGE_SECRET`, `BRIDGE_SHARED_SECRET`, `QUEUE_ENCRYPTION_KEY`, and all Telegram credentials.
+- Ensure Native D1 migrations 0016, 0017 and 0018 are applied and the Native D1 binding is available.
+- Apply edge rate limiting before production activation.
+
+This source endpoint does not create the secret, apply migrations to production, deploy the Worker, or send a Telegram message. Those are separate release and acceptance gates.
+
 ## Supported Cloudflare-native Telegram experience
 
 The production Native Worker accepts Telegram **private-chat** messages. Every private user receives the public assistant and the public command set. Owner-only commands are accepted only from the configured owner in that owner's private chat. Group, supergroup and channel messages are outside this native conversation runtime.
