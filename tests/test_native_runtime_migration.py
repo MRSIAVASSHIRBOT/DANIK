@@ -63,7 +63,7 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             for row in database.execute("PRAGMA table_info(native_chatgpt_publish_queue)")
         }
         assert publish_queue_columns == {
-            "request_id", "mode", "payload_text", "video_url", "status",
+            "request_id", "mode", "payload_text", "video_url", "image_url", "status",
             "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at",
         }
         assert "wrapped_key" not in publish_queue_columns
@@ -513,8 +513,9 @@ def test_owner_session_migration_preserves_existing_history_and_seeds_default_se
                 "INSERT INTO native_conversation_sessions VALUES (?, ?, ?, ?, ?)",
                 ("fedcba987654", "other", "Not owner", 1003, 1003),
             )
-        database.executescript(migrations[-2].read_text(encoding="utf-8"))
-        database.executescript(migrations[-1].read_text(encoding="utf-8"))
+        database.executescript(by_name["0016_chatgpt_publish_queue.sql"].read_text(encoding="utf-8"))
+        database.executescript(by_name["0017_chatgpt_video_publish_queue.sql"].read_text(encoding="utf-8"))
+        database.executescript(by_name["0018_chatgpt_image_publish_queue.sql"].read_text(encoding="utf-8"))
 
 
 def test_generation_control_migration_is_account_scoped_and_contains_no_prompt_data():

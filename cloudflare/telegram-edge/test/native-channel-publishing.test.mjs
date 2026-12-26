@@ -6,6 +6,7 @@ import {
   handleNativeTelegramUpdate,
   decryptConversationPayload,
   createFrasoVideoPostFromBridge,
+  createFrasoImagePostFromBridge,
 } from "../src/native.js";
 
 const OWNER_ID = 123456789;
@@ -234,4 +235,88 @@ test("failed video download is marked cancelled before any Telegram send attempt
   assert.equal(db.rows.size, 1);
   assert.equal([...db.rows.values()][0].status, "cancelled");
   assert.equal(calls.some((call) => call.kind === "sendVideo"), false);
+});
+
+
+test("owner image post publishes through sendPhoto and stores encrypted caption metadata", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const imageUrl = "https://cdn.zsky.ai/outputs/fraso-cover.png?token=short-lived";
+  const caption = "🌐 فراسو؛ یادگیری، کشف و ساختن.";
+  const deps = dependencies(calls, {
+    downloadImage: async (url) => {
+      calls.push({ kind: "downloadImage", url });
+      return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    },
+    sendPhoto: async (_env, chatId, sentCaption, bytes, mimeType) => {
+      calls.push({ kind: "sendPhoto", chatId, caption: sentCaption, byteLength: bytes.byteLength, mimeType });
+      return { message_id: 779 };
+    },
+  });
+
+  const result = await createFrasoImagePostFromBridge(env, caption, imageUrl, deps);
+
+  assert.equal(result.status, "post_published");
+  assert.equal(result.messageId, 779);
+  assert.equal(db.rows.size, 1);
+  const row = [...db.rows.values()][0];
+  assert.equal(row.status, "sent");
+  const storedPayload = await decryptConversationPayload(row.payload_ciphertext, KEY);
+  const imageMarker = "\u0000FRASO_IMAGE_V1:";
+  assert.equal(storedPayload.startsWith(imageMarker), true);
+  const payload = JSON.parse(storedPayload.slice(imageMarker.length));
+  assert.deepEqual(payload, { version: 1, type: "image", caption, imageUrl });
+  assert.equal(calls.some((call) => call.kind === "downloadImage" && call.url === imageUrl), true);
+  assert.equal(calls.some((call) => call.kind === "sendPhoto" && call.chatId === "@MR_SIAVASH_IR_CIA_BOT" && call.caption === caption && call.byteLength === 12 && call.mimeType === "image/png"), true);
+});
+
+test("failed image download is marked cancelled before any Telegram send attempt", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls, {
+    downloadImage: async () => { throw new Error("temporary image source unavailable"); },
+    sendPhoto: async () => {
+      calls.push({ kind: "sendPhoto" });
+      return { message_id: 780 };
+    },
+  });
+
+  const result = await createFrasoImagePostFromBridge(
+    env,
+    "کپشن تصویر فراسو",
+    "https://cdn.zsky.ai/outputs/fraso-cover.png?token=short-lived",
+    deps,
+  );
+
+  assert.equal(result.status, "image_source_failed");
+  assert.equal(db.rows.size, 1);
+  assert.equal([...db.rows.values()][0].status, "cancelled");
+  assert.equal(calls.some((call) => call.kind === "sendPhoto"), false);
+});
+
+
+test("invalid image bytes are rejected before Telegram sendPhoto", async () => {
+  const db = new ChannelDraftD1();
+  const env = environment(db);
+  const calls = [];
+  const deps = dependencies(calls, {
+    downloadImage: async () => new Uint8Array(16),
+    sendPhoto: async () => {
+      calls.push({ kind: "sendPhoto" });
+      return { message_id: 781 };
+    },
+  });
+
+  const result = await createFrasoImagePostFromBridge(
+    env,
+    "کپشن تصویر فراسو",
+    "https://cdn.zsky.ai/outputs/invalid-image.bin",
+    deps,
+  );
+
+  assert.equal(result.status, "image_source_failed");
+  assert.equal([...db.rows.values()][0].status, "cancelled");
+  assert.equal(calls.some((call) => call.kind === "sendPhoto"), false);
 });
