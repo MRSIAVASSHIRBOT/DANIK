@@ -113,20 +113,21 @@ test("KHERADVAR queue ingress is idempotent and rejects changed pending payloads
   assert.equal(env.NATIVE_DB.rows.size, 1);
 });
 
-test("KHERADVAR queue ingress accepts only ZSky media URLs and one media type", async () => {
+test("KHERADVAR queue ingress rejects media fields until a separate media contract exists", async () => {
   const env = environment();
-  const invalid = await worker.fetch(
-    postRequest({ request_id: REQUEST_ID, text: "کپشن", video_url: "https://example.com/video.mp4" }),
+  const response = await worker.fetch(
+    postRequest({ request_id: REQUEST_ID, text: "کپشن", video_url: "https://media.example/video.mp4" }),
     env,
   );
-  assert.equal(invalid.status, 400);
+  assert.equal(response.status, 400);
+  assert.equal(env.NATIVE_DB.rows.size, 0);
 
-  const valid = await worker.fetch(
-    postRequest({ request_id: REQUEST_ID, text: "کپشن", video_url: "https://cdn.zsky.ai/video.mp4" }),
+  const oversized = await worker.fetch(
+    postRequest({ request_id: REQUEST_ID, text: "x".repeat(3801) }),
     env,
   );
-  assert.equal(valid.status, 202);
-  assert.equal(env.NATIVE_DB.rows.get(REQUEST_ID).video_url, "https://cdn.zsky.ai/video.mp4");
+  assert.equal(oversized.status, 400);
+  assert.equal(env.NATIVE_DB.rows.size, 0);
 });
 
 test("KHERADVAR status endpoint returns the real sent receipt without returning content", async () => {
