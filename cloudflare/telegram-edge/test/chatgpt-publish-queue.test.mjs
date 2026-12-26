@@ -12,6 +12,7 @@ function row(mode, text, overrides = {}) {
     mode,
     payload_text: text,
     video_url: null,
+    image_url: null,
     status: "pending",
     result_code: null,
     telegram_message_id: null,
@@ -66,6 +67,7 @@ class QueueD1 {
               item.result_code = "request_expired";
               item.payload_text = null;
               item.video_url = null;
+              item.image_url = null;
               item.updated_at = updatedAt;
               changes++;
             }
@@ -81,6 +83,7 @@ class QueueD1 {
               item.result_code = "worker_interrupted";
               item.payload_text = null;
               item.video_url = null;
+              item.image_url = null;
               item.updated_at = updatedAt;
               changes++;
             }
@@ -104,6 +107,7 @@ class QueueD1 {
           item.telegram_message_id = messageId;
           item.payload_text = null;
           item.video_url = null;
+          item.image_url = null;
           item.updated_at = updatedAt;
           return { meta: { changes: 1 } };
         }
@@ -242,4 +246,58 @@ test("video publish rejects non-ZSky URLs before calling the publisher", async (
   assert.equal(db.rows.get(request.request_id).result_code, "invalid_payload");
   assert.equal(db.rows.get(request.request_id).payload_text, null);
   assert.equal(db.rows.get(request.request_id).video_url, null);
+});
+
+test("image publish request calls the image publisher once and clears the temporary URL", async () => {
+  const imageUrl = "https://cdn.zsky.ai/outputs/fraso-cover.png";
+  const request = row("publish", "کپشن تصویر فراسو", { image_url: imageUrl });
+  const db = new QueueD1([request]);
+  const calls = [];
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishImage: async (_env, caption, url) => {
+      calls.push({ caption, url });
+      return { status: "post_published", messageId: 701 };
+    },
+  });
+
+  assert.equal(result.processed, 1);
+  assert.deepEqual(calls, [{ caption: "کپشن تصویر فراسو", url: imageUrl }]);
+  assert.equal(db.rows.get(request.request_id).status, "sent");
+  assert.equal(db.rows.get(request.request_id).telegram_message_id, 701);
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+  assert.equal(db.rows.get(request.request_id).image_url, null);
+});
+
+test("image publish rejects non-ZSky URLs before calling the publisher", async () => {
+  const request = row("publish", "کپشن تصویر فراسو", { image_url: "https://example.com/image.png" });
+  const db = new QueueD1([request]);
+  let publishCalls = 0;
+
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishImage: async () => { publishCalls++; return { status: "post_published", messageId: 702 }; },
+  });
+
+  assert.equal(result.processed, 1);
+  assert.equal(publishCalls, 0);
+  assert.equal(db.rows.get(request.request_id).status, "failed");
+  assert.equal(db.rows.get(request.request_id).result_code, "invalid_payload");
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+  assert.equal(db.rows.get(request.request_id).image_url, null);
+});
+
+test("ambiguous image delivery is quarantined and never retried", async () => {
+  const request = row("publish", "کپشن تصویر فراسو", { image_url: "https://cdn.zsky.ai/outputs/fraso-cover.png" });
+  const db = new QueueD1([request]);
+  let publishCalls = 0;
+  const deps = {
+    publishImage: async () => { publishCalls++; return { status: "post_delivery_unknown" }; },
+  };
+
+  await processChatGPTPublishQueue(environment(db), NOW, deps);
+  await processChatGPTPublishQueue(environment(db), NOW + 60_000, deps);
+
+  assert.equal(publishCalls, 1);
+  assert.equal(db.rows.get(request.request_id).status, "delivery_unknown");
+  assert.equal(db.rows.get(request.request_id).payload_text, null);
+  assert.equal(db.rows.get(request.request_id).image_url, null);
 });
