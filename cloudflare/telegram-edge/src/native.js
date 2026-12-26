@@ -5291,9 +5291,12 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
       const rawMessageId = Number(published?.messageId);
       const messageId = Number.isSafeInteger(rawMessageId) && rawMessageId > 0 ? rawMessageId : null;
 
-      if (published?.status === "post_published") {
+      if (published?.status === "post_published" && messageId !== null) {
         await finishChatGPTPublishQueueItem(db, row.request_id, "sent", "post_published", messageId, nowSeconds);
         results.push({ requestId: row.request_id, status: "sent", messageId });
+      } else if (published?.status === "post_published") {
+        await finishChatGPTPublishQueueItem(db, row.request_id, "delivery_unknown", "missing_message_id_receipt", null, nowSeconds);
+        results.push({ requestId: row.request_id, status: "delivery_unknown" });
       } else if (["post_delivery_unknown", "delivery_unknown", "not_configured"].includes(published?.status)) {
         await finishChatGPTPublishQueueItem(db, row.request_id, "delivery_unknown", published.status, messageId, nowSeconds);
         results.push({ requestId: row.request_id, status: "delivery_unknown" });
@@ -5433,11 +5436,15 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
         disable_web_page_preview: true,
       }, deps);
     }
+    const messageId = Number(sent?.message_id);
+    if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+      throw new Error("telegram_message_id_missing");
+    }
     await db.prepare(
       "UPDATE native_channel_post_drafts SET status = 'sent', telegram_message_id = ?, published_at = ?, updated_at = ? WHERE post_id = ? AND owner_scope = ? AND status = 'sending'",
-    ).bind(Number(sent?.message_id || 0), nowSeconds, nowSeconds, postId, OWNER_SCOPE).run();
-    await reply(env, chat.id, "✅ پست با موفقیت در کانال فراسو منتشر شد. شناسه پیام: " + String(sent?.message_id || "نامشخص"), deps);
-    return { status: "post_published", messageId: sent?.message_id || null };
+    ).bind(messageId, nowSeconds, nowSeconds, postId, OWNER_SCOPE).run();
+    await reply(env, chat.id, "✅ پست با موفقیت در کانال فراسو منتشر شد. شناسه پیام: " + String(messageId), deps);
+    return { status: "post_published", messageId };
   } catch {
     if (!sendAttemptStarted) {
       await db.prepare(
