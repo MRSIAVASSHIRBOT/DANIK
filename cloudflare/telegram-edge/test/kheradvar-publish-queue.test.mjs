@@ -17,14 +17,20 @@ class FakeNativeDb {
         return {
           async run() {
             if (sql.startsWith("INSERT OR IGNORE INTO native_chatgpt_publish_queue")) {
-              const [requestId, text, expiresAt, createdAt, updatedAt] = values;
+              const isV2 = sql.includes("contract_version, payload_hash");
+              const [requestId, text, ...rest] = values;
               if (db.rows.has(requestId)) return { meta: { changes: 0 } };
+              const [videoUrl, imageUrl, payloadHash, expiresAt, createdAt, updatedAt] = isV2
+                ? rest
+                : [null, null, null, ...rest];
               db.rows.set(requestId, {
                 request_id: requestId,
                 mode: "publish",
                 payload_text: text,
-                video_url: null,
-                image_url: null,
+                video_url: videoUrl,
+                image_url: imageUrl,
+                contract_version: isV2 ? 2 : 1,
+                payload_hash: payloadHash,
                 status: "pending",
                 result_code: null,
                 telegram_message_id: null,
@@ -54,6 +60,7 @@ function environment(database = new FakeNativeDb()) {
     QUEUE_ENCRYPTION_KEY: QUEUE_KEY,
     ALLOWED_TELEGRAM_USER_ID: "123456789",
     FRASO_CHANNEL_ID: "@fraso",
+    KHERADVAR_PUBLIC_MEDIA_HOST: "media.example.com",
     NATIVE_DB: database,
   };
 }
