@@ -399,7 +399,43 @@ const chatgptImageQueueAfterColumns = new Set((chatgptImageQueueAfter?.[0]?.resu
 if (!["request_id", "mode", "payload_text", "video_url", "image_url", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => chatgptImageQueueAfterColumns.has(column))) {
   throw new Error("ChatGPT image-publish queue schema verification failed; Worker deployment stopped safely.");
 }
+
 console.log("Native ChatGPT image-publish queue migration 0018 applied or already present and verified on NATIVE_DB.");
+
+// Migration 0019 persists the explicit publishing contract version and an immutable
+// payload fingerprint. Inspect first so the additive ALTER statements are never replayed.
+const kheradvarMediaQueueBefore = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const kheradvarMediaQueueBeforeColumns = new Set((kheradvarMediaQueueBefore?.[0]?.results || []).map((column) => column.name));
+if (!kheradvarMediaQueueBeforeColumns.has("contract_version") || !kheradvarMediaQueueBeforeColumns.has("payload_hash")) {
+  const migrationSql = readFileSync(resolve("native-migrations/0019_kheradvar_media_publish_v2.sql"), "utf8");
+  if (!migrationSql.trim()) throw new Error("KHERADVAR media queue migration is empty.");
+  if (kheradvarMediaQueueBeforeColumns.has("contract_version") || kheradvarMediaQueueBeforeColumns.has("payload_hash")) {
+    throw new Error("KHERADVAR media queue schema is partially migrated; manual reconciliation required.");
+  }
+  const migrationResult = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: migrationSql },
+  );
+  if (!Array.isArray(migrationResult) || migrationResult.some((statement) => statement?.success !== true)) {
+    throw new Error("KHERADVAR media queue migration did not complete successfully; Worker deployment stopped safely.");
+  }
+}
+const kheradvarMediaQueueAfter = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const kheradvarMediaQueueAfterColumns = new Set((kheradvarMediaQueueAfter?.[0]?.results || []).map((column) => column.name));
+if (!["request_id", "mode", "payload_text", "video_url", "image_url", "contract_version", "payload_hash", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => kheradvarMediaQueueAfterColumns.has(column))) {
+  throw new Error("KHERADVAR media queue schema verification failed; Worker deployment stopped safely.");
+}
+console.log("KHERADVAR media queue migration 0019 applied or already present and verified on NATIVE_DB.");
+
 
 
 
