@@ -4850,7 +4850,11 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
     headers: { accept: "video/mp4,application/octet-stream" },
   });
   if (response.status >= 300 && response.status < 400) throw new Error("fraso_video_redirect_rejected");
-  if (!response.ok || !response.body) throw new Error("fraso_video_download_failed");
+  if (
+    !response.ok ||
+    !response.body ||
+    (Array.isArray(deps.allowedVideoMimeTypes) && response.status !== 200)
+  ) throw new Error("fraso_video_download_failed");
   const contentType = String(response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
   if (
     !["video/mp4", "application/octet-stream"].includes(contentType) ||
@@ -4858,8 +4862,14 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
   ) {
     throw new Error("fraso_video_content_type_invalid");
   }
-  const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > FRASO_VIDEO_MAX_BYTES) throw new Error("fraso_video_too_large");
+  const rawDeclaredLength = response.headers.get("content-length");
+  const declaredLength = Number(rawDeclaredLength || 0);
+  if (
+    declaredLength > FRASO_VIDEO_MAX_BYTES ||
+    (Array.isArray(deps.allowedVideoMimeTypes) &&
+      rawDeclaredLength !== null &&
+      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength)))
+  ) throw new Error("fraso_video_too_large");
 
   const reader = response.body.getReader();
   const chunks = [];
@@ -5015,13 +5025,23 @@ async function downloadFrasoImage(imageUrl, deps = {}) {
     headers: { accept: "image/jpeg,image/png,image/webp" },
   });
   if (response.status >= 300 && response.status < 400) throw new Error("fraso_image_redirect_rejected");
-  if (!response.ok || !response.body) throw new Error("fraso_image_download_failed");
+  if (
+    !response.ok ||
+    !response.body ||
+    (Array.isArray(deps.allowedImageMimeTypes) && response.status !== 200)
+  ) throw new Error("fraso_image_download_failed");
   const contentType = String(response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
   if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
     throw new Error("fraso_image_content_type_invalid");
   }
-  const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > FRASO_IMAGE_MAX_BYTES) throw new Error("fraso_image_too_large");
+  const rawDeclaredLength = response.headers.get("content-length");
+  const declaredLength = Number(rawDeclaredLength || 0);
+  if (
+    declaredLength > FRASO_IMAGE_MAX_BYTES ||
+    (Array.isArray(deps.allowedImageMimeTypes) &&
+      rawDeclaredLength !== null &&
+      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength)))
+  ) throw new Error("fraso_image_too_large");
 
   const reader = response.body.getReader();
   const chunks = [];
