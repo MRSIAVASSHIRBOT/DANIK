@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MRSIAVASSHIRBOT/DANIK/blob/main/contracts/kheradvar-publish-v1.schema.json",
+  "title": "KHERADVAR to DANIK Telegram text publish request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "request_id", "text"],
+  "properties": {
+    "contract_version": { "const": 1 },
+    "request_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3800,
+      "pattern": "^(?![\\s\\S]*\\u0000)[\\s\\S]*\\S[\\s\\S]*$"
+    }
+  }
+}

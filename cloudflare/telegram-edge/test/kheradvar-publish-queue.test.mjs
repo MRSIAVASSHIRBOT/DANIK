@@ -65,7 +65,7 @@ function postRequest(body, secret = SECRET) {
       "content-type": "application/json",
       "X-KHERADVAR-PUBLISH-KEY": secret,
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ contract_version: 1, ...body }),
   });
 }
 
@@ -93,6 +93,7 @@ test("KHERADVAR queue ingress stores a bounded text request and returns pending,
 
   assert.equal(response.status, 202);
   assert.equal(body.status, "pending");
+  assert.equal(body.contract_version, 1);
   assert.equal(body.request_id, REQUEST_ID);
   assert.equal(body.telegram_message_id, null);
   assert.equal(env.NATIVE_DB.rows.size, 1);
@@ -154,7 +155,42 @@ test("KHERADVAR status endpoint returns the real sent receipt without returning 
 
   assert.equal(response.status, 200);
   assert.equal(body.status, "sent");
+  assert.equal(body.contract_version, 1);
   assert.equal(body.telegram_message_id, 987);
   assert.equal("text" in body, false);
   assert.equal("payload_text" in body, false);
+});
+
+test("KHERADVAR queue ingress rejects missing or unsupported contract versions", async () => {
+  const env = environment();
+  for (const body of [
+    { request_id: REQUEST_ID, text: "بدون نسخه" },
+    { contract_version: 2, request_id: REQUEST_ID, text: "نسخه ناسازگار" },
+  ]) {
+    const response = await worker.fetch(
+      new Request("https://danik.example/external/kheradvar/publish-queue", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-KHERADVAR-PUBLISH-KEY": SECRET,
+        },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+    assert.equal(response.status, 400);
+  }
+  assert.equal(env.NATIVE_DB.rows.size, 0);
+});
+
+
+test("KHERADVAR queue ingress counts Unicode code points consistently with the schema", async () => {
+  const env = environment();
+  const text = "😀".repeat(1901);
+  const response = await worker.fetch(postRequest({ request_id: REQUEST_ID, text }), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 202);
+  assert.equal(body.status, "pending");
+  assert.equal(env.NATIVE_DB.rows.get(REQUEST_ID).payload_text, text);
 });
