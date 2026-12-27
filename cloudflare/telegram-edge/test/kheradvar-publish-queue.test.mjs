@@ -182,3 +182,15 @@ test("KHERADVAR queue ingress rejects missing or unsupported contract versions",
   }
   assert.equal(env.NATIVE_DB.rows.size, 0);
 });
+
+
+test("KHERADVAR queue ingress counts Unicode code points consistently with the schema", async () => {
+  const env = environment();
+  const text = "😀".repeat(1901);
+  const response = await worker.fetch(postRequest({ request_id: REQUEST_ID, text }), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 202);
+  assert.equal(body.status, "pending");
+  assert.equal(env.NATIVE_DB.rows.get(REQUEST_ID).payload_text, text);
+});
