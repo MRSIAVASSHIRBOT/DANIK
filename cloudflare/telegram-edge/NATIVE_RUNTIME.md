@@ -51,6 +51,7 @@ The owner-controlled KHERADVAR backend can enqueue a Telegram publication withou
 
 Contract v2 is a separate media-only ingress and does not widen v1:
 - `POST /external/kheradvar/media-publish-queue` accepts `contract_version: 2`, a UUID request ID, a caption up to 1,024 UTF-16 code units, and exactly one of `image_url` or `video_url`.
+- The request shape is documented in `contracts/kheradvar-media-publish-v2.schema.json`; runtime URL/host/expiry checks remain stricter than JSON Schema.
 - `GET /external/kheradvar/media-publish-queue/{request_id}` returns the persisted version, request ID, status, result code, and Telegram message ID only.
 - v2 media URLs must be short-lived HTTPS links to the exact hostname configured in `KHERADVAR_PUBLIC_MEDIA_HOST`, with the exact `/public/media/{uuid}` path, expiry no more than 900 seconds ahead, and only the `expires` and `signature` query parameters. Redirects are rejected during download.
 - Image delivery accepts JPEG/PNG only; video delivery accepts MP4 only. Existing 10 MB image and 20 MB video download limits still apply.
