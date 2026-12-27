@@ -160,3 +160,15 @@ test("KHERADVAR status endpoint returns the real sent receipt without returning 
   assert.equal("text" in body, false);
   assert.equal("payload_text" in body, false);
 });
+
+test("KHERADVAR queue ingress rejects missing or unsupported contract versions", async () => {
+  const env = environment();
+  for (const body of [
+    { request_id: REQUEST_ID, text: "بدون نسخه" },
+    { contract_version: 2, request_id: REQUEST_ID, text: "نسخه ناسازگار" },
+  ]) {
+    const response = await worker.fetch(postRequest(body), env);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(env.NATIVE_DB.rows.size, 0);
+});
