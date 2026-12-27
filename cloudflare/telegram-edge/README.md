@@ -166,7 +166,7 @@ The test suite uses an in-memory D1 double and mocked Telegram API. It does not 
 
 KHERADVAR may submit owner-authorized Telegram content to DANIK through the dedicated server-to-server queue ingress:
 
-- `POST /external/kheradvar/publish-queue` with `X-KHERADVAR-PUBLISH-KEY` and a JSON body containing a caller-generated UUID `request_id` and `text` (text-only; media handoff is not exposed by this endpoint).
+- `POST /external/kheradvar/publish-queue` with `X-KHERADVAR-PUBLISH-KEY` and a JSON body containing `contract_version: 1`, a caller-generated UUID `request_id` and `text` (text-only; media handoff is not exposed by this endpoint).
 - `GET /external/kheradvar/publish-queue/{request_id}` returns `contract_version: 1`, delivery state and the Telegram message ID only; it never returns the post text or media URL.
 - The endpoint writes to the existing `native_chatgpt_publish_queue`; the scheduled DANIK Worker remains the only component that calls Telegram Bot API.
 - Reusing a request ID never creates a second queue item. Reusing a pending/processing request ID with different content returns a conflict. Terminal status is read back without replay.
