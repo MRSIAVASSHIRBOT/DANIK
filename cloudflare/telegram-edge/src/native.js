@@ -4824,7 +4824,10 @@ function isMp4VideoBytes(bytes) {
 }
 
 async function downloadFrasoVideo(videoUrl, deps = {}) {
-  if (!isAllowedZskyVideoUrl(videoUrl)) throw new Error("fraso_video_url_invalid");
+  const validateVideoUrl = typeof deps.isAllowedVideoUrl === "function"
+    ? deps.isAllowedVideoUrl
+    : isAllowedZskyVideoUrl;
+  if (!validateVideoUrl(videoUrl)) throw new Error("fraso_video_url_invalid");
   if (typeof deps.downloadVideo === "function") {
     const supplied = await deps.downloadVideo(videoUrl);
     const bytes = supplied instanceof Uint8Array
@@ -4916,6 +4919,52 @@ function isAllowedZskyImageUrl(value) {
   return isAllowedZskyVideoUrl(value);
 }
 
+function isAllowedKheradvarSignedMediaUrl(value, env, mediaKind, nowSeconds = Math.floor(Date.now() / 1000)) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
+  const host = typeof env?.KHERADVAR_PUBLIC_MEDIA_HOST === "string"
+    ? env.KHERADVAR_PUBLIC_MEDIA_HOST.trim().toLowerCase()
+    : "";
+  if (
+    !host ||
+    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)
+  ) return false;
+  try {
+    const url = new URL(value);
+    const match = /^\/public\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url.pathname);
+    const entries = Array.from(url.searchParams.entries());
+    const expiresValues = url.searchParams.getAll("expires");
+    const signatures = url.searchParams.getAll("signature");
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== host ||
+      url.port !== "" ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.href !== value ||
+      !match ||
+      match[1] !== match[1].toLowerCase() ||
+      entries.length !== 2 ||
+      expiresValues.length !== 1 ||
+      signatures.length !== 1 ||
+      !entries.some(([key]) => key === "expires") ||
+      !entries.some(([key]) => key === "signature") ||
+      !/^[0-9]+$/.test(expiresValues[0]) ||
+      !/^[0-9a-f]{64}$/.test(signatures[0])
+    ) return false;
+    const expires = Number(expiresValues[0]);
+    if (
+      !Number.isSafeInteger(expires) ||
+      String(expires) !== expiresValues[0] ||
+      expires <= nowSeconds ||
+      expires > nowSeconds + 900
+    ) return false;
+    return mediaKind === "image" || mediaKind === "video";
+  } catch {
+    return false;
+  }
+}
+
 function frasoImageMimeType(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 12) return null;
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
@@ -4931,7 +4980,10 @@ function frasoImageMimeType(bytes) {
 }
 
 async function downloadFrasoImage(imageUrl, deps = {}) {
-  if (!isAllowedZskyImageUrl(imageUrl)) throw new Error("fraso_image_url_invalid");
+  const validateImageUrl = typeof deps.isAllowedImageUrl === "function"
+    ? deps.isAllowedImageUrl
+    : isAllowedZskyImageUrl;
+  if (!validateImageUrl(imageUrl)) throw new Error("fraso_image_url_invalid");
   if (typeof deps.downloadImage === "function") {
     const supplied = await deps.downloadImage(imageUrl);
     const bytes = supplied instanceof Uint8Array
@@ -4942,7 +4994,11 @@ async function downloadFrasoImage(imageUrl, deps = {}) {
           ? new Uint8Array(supplied.buffer, supplied.byteOffset, supplied.byteLength)
           : null;
     const mimeType = frasoImageMimeType(bytes);
-    if (!mimeType || bytes.byteLength > FRASO_IMAGE_MAX_BYTES) {
+    if (
+      !mimeType ||
+      bytes.byteLength > FRASO_IMAGE_MAX_BYTES ||
+      (Array.isArray(deps.allowedImageMimeTypes) && !deps.allowedImageMimeTypes.includes(mimeType))
+    ) {
       throw new Error("fraso_image_size_or_format_invalid");
     }
     return { bytes, mimeType };
@@ -4988,7 +5044,11 @@ async function downloadFrasoImage(imageUrl, deps = {}) {
     offset += chunk.byteLength;
   }
   const mimeType = frasoImageMimeType(bytes);
-  if (!mimeType || mimeType !== contentType) throw new Error("fraso_image_format_invalid");
+  if (
+    !mimeType ||
+    mimeType !== contentType ||
+    (Array.isArray(deps.allowedImageMimeTypes) && !deps.allowedImageMimeTypes.includes(mimeType))
+  ) throw new Error("fraso_image_format_invalid");
   return { bytes, mimeType };
 }
 
@@ -5139,7 +5199,7 @@ export async function createFrasoVideoPostFromBridge(env, caption, videoUrl, dep
     !caption.trim() ||
     caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
     caption.includes("\u0000") ||
-    !isAllowedZskyVideoUrl(videoUrl)
+    !(typeof deps.isAllowedVideoUrl === "function" ? deps.isAllowedVideoUrl(videoUrl) : isAllowedZskyVideoUrl(videoUrl))
   ) {
     return { status: "invalid_post" };
   }
@@ -5163,7 +5223,7 @@ export async function createFrasoImagePostFromBridge(env, caption, imageUrl, dep
     !caption.trim() ||
     caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
     caption.includes("\u0000") ||
-    !isAllowedZskyImageUrl(imageUrl)
+    !(typeof deps.isAllowedImageUrl === "function" ? deps.isAllowedImageUrl(imageUrl) : isAllowedZskyImageUrl(imageUrl))
   ) {
     return { status: "invalid_post" };
   }
@@ -5223,7 +5283,7 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
   ).bind(nowSeconds, nowSeconds - 120).run();
 
   const due = await db.prepare(
-    "SELECT request_id, mode, payload_text, video_url, image_url, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
+    "SELECT request_id, mode, payload_text, video_url, image_url, contract_version, payload_hash, expires_at FROM native_chatgpt_publish_queue WHERE status = 'pending' AND expires_at > ? ORDER BY created_at ASC LIMIT ?",
   ).bind(nowSeconds, CHATGPT_PUBLISH_QUEUE_BATCH_SIZE).all();
   const rows = Array.isArray(due?.results) ? due.results : [];
   const results = [];
@@ -5232,17 +5292,27 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     const postText = typeof row.payload_text === "string" ? row.payload_text : "";
     const videoUrl = row.video_url == null ? null : String(row.video_url);
     const imageUrl = row.image_url == null ? null : String(row.image_url);
+    const contractVersion = Number(row.contract_version ?? 1);
     const isVideo = videoUrl !== null;
     const isImage = imageUrl !== null;
     const hasMedia = isVideo || isImage;
+    const isV2 = contractVersion === 2;
+    const allowedVideoUrl = isV2
+      ? (value) => isAllowedKheradvarSignedMediaUrl(value, env, "video", nowSeconds)
+      : isAllowedZskyVideoUrl;
+    const allowedImageUrl = isV2
+      ? (value) => isAllowedKheradvarSignedMediaUrl(value, env, "image", nowSeconds)
+      : isAllowedZskyImageUrl;
     const maximumCharacters = hasMedia ? FRASO_VIDEO_CAPTION_MAX_CHARS : FRASO_POST_MAX_CHARS;
     if (
       !postText.trim() ||
       postText.length > maximumCharacters ||
       postText.includes("\u0000") ||
       (isVideo && isImage) ||
-      (isVideo && !isAllowedZskyVideoUrl(videoUrl)) ||
-      (isImage && !isAllowedZskyImageUrl(imageUrl)) ||
+      ![1, 2].includes(contractVersion) ||
+      (isV2 && (!hasMedia || !/^[0-9a-f]{64}$/.test(String(row.payload_hash || "")))) ||
+      (isVideo && !allowedVideoUrl(videoUrl)) ||
+      (isImage && !allowedImageUrl(imageUrl)) ||
       !["publish", "dry_run"].includes(row.mode)
     ) {
       // Invalid data is consumed without reaching Telegram.
@@ -5268,7 +5338,15 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
     }
 
     try {
-      const publisherDeps = deps.publishDeps && typeof deps.publishDeps === "object" ? deps.publishDeps : deps;
+      const basePublisherDeps = deps.publishDeps && typeof deps.publishDeps === "object" ? deps.publishDeps : deps;
+      const publisherDeps = isV2
+        ? {
+            ...basePublisherDeps,
+            isAllowedVideoUrl: allowedVideoUrl,
+            isAllowedImageUrl: allowedImageUrl,
+            allowedImageMimeTypes: ["image/jpeg", "image/png"],
+          }
+        : basePublisherDeps;
       const published = isVideo
         ? await (typeof deps.publishVideo === "function" ? deps.publishVideo : createFrasoVideoPostFromBridge)(
           env,
@@ -5413,7 +5491,7 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
         typeof imagePayload.caption !== "string" ||
         !imagePayload.caption.trim() ||
         imagePayload.caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
-        !isAllowedZskyImageUrl(imagePayload.imageUrl)
+        !(typeof deps.isAllowedImageUrl === "function" ? deps.isAllowedImageUrl(imagePayload.imageUrl) : isAllowedZskyImageUrl(imagePayload.imageUrl))
       ) throw new Error("fraso_image_payload_invalid");
       const image = await downloadFrasoImage(imagePayload.imageUrl, deps);
       sendAttemptStarted = true;
@@ -5423,7 +5501,7 @@ async function handleFrasoPostCallback(env, update, deps = {}) {
         typeof videoPayload.caption !== "string" ||
         !videoPayload.caption.trim() ||
         videoPayload.caption.length > FRASO_VIDEO_CAPTION_MAX_CHARS ||
-        !isAllowedZskyVideoUrl(videoPayload.videoUrl)
+        !(typeof deps.isAllowedVideoUrl === "function" ? deps.isAllowedVideoUrl(videoPayload.videoUrl) : isAllowedZskyVideoUrl(videoPayload.videoUrl))
       ) throw new Error("fraso_video_payload_invalid");
       const videoBytes = await downloadFrasoVideo(videoPayload.videoUrl, deps);
       sendAttemptStarted = true;
