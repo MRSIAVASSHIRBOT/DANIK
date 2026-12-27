@@ -1762,7 +1762,7 @@ async function handleExternalFrasoBridge(request, env, url) {
     const parsed = await readBoundedJson(request);
     if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
     if (Object.keys(parsed.value).sort().join(",") !== "text") return json({ error: "invalid_payload" }, 400);
-    if (typeof parsed.value.text !== "string" || !parsed.value.text.trim() || parsed.value.Array.from(text).length > 3800) {
+    if (typeof parsed.value.text !== "string" || !parsed.value.text.trim() || parsed.value.text.length > 3800) {
       return json({ error: "invalid_post_text", max_characters: 3800 }, 400);
     }
     try {
@@ -1868,7 +1868,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
     typeof text !== "string" ||
     !text.trim() ||
     text.includes("\u0000") ||
-    text.length > 3800
+    Array.from(text).length > 3800
   ) {
     return json({ error: "invalid_publish_payload" }, 400);
   }
