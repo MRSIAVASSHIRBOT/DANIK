@@ -1905,7 +1905,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
     return json({ error: "queue_write_unavailable" }, 503);
   }
 }
-\n
+
 function configuredKheradvarMediaHost(env) {
   const value = typeof env?.KHERADVAR_PUBLIC_MEDIA_HOST === "string"
     ? env.KHERADVAR_PUBLIC_MEDIA_HOST.trim().toLowerCase()
@@ -2103,7 +2103,10 @@ export default {
         return json({ error: "audio_output_unavailable" }, 502);
       }
     }
-    if (url.pathname === "/external/kheradvar/media-publish-queue" || url.pathname.startsWith("/external/kheradvar/media-publish-queue/")) {\n      return await handleKheradvarMediaPublishQueue(request, env, url);\n    }\n    if (url.pathname === "/external/kheradvar/publish-queue" || url.pathname.startsWith("/external/kheradvar/publish-queue/")) {
+    if (url.pathname === "/external/kheradvar/media-publish-queue" || url.pathname.startsWith("/external/kheradvar/media-publish-queue/")) {
+      return await handleKheradvarMediaPublishQueue(request, env, url);
+    }
+    if (url.pathname === "/external/kheradvar/publish-queue" || url.pathname.startsWith("/external/kheradvar/publish-queue/")) {
       return await handleKheradvarPublishQueue(request, env, url);
     }
     if (url.pathname === "/external/fraso/drafts" || url.pathname.startsWith("/external/fraso/drafts/")) {
