@@ -48,6 +48,15 @@ The owner-controlled KHERADVAR backend can enqueue a Telegram publication withou
 - Status reads require only the dedicated secret and Native D1 binding; they remain available for reconciliation even if publisher readiness settings (channel, owner or queue key) are temporarily unavailable.
 - Request IDs are idempotency keys. A repeated identical pending request returns its existing state; a different text payload under the same pending ID is rejected with 409. A terminal request is never reinserted or replayed.
 - Queue TTL is 15 minutes. Text payloads allow up to 3,800 characters. This ingress is deliberately text-only; media handoff requires a separately reviewed, provider-neutral contract.
+
+Contract v2 is a separate media-only ingress and does not widen v1:
+- `POST /external/kheradvar/media-publish-queue` accepts `contract_version: 2`, a UUID request ID, a caption up to 1,024 characters, and exactly one of `image_url` or `video_url`.
+- `GET /external/kheradvar/media-publish-queue/{request_id}` returns the persisted version, request ID, status, result code, and Telegram message ID only.
+- v2 media URLs must be short-lived HTTPS links to the exact hostname configured in `KHERADVAR_PUBLIC_MEDIA_HOST`, with the exact `/public/media/{uuid}` path, expiry no more than 900 seconds ahead, and only the `expires` and `signature` query parameters. Redirects are rejected during download.
+- Image delivery accepts JPEG/PNG only; video delivery accepts MP4 only. Existing 10 MB image and 20 MB video download limits still apply.
+- Native D1 migration 0019 adds `contract_version` (legacy rows default to 1) and a SHA-256 `payload_hash`. The hash remains after caption/media cleanup so duplicate IDs can be compared after terminal delivery.
+- The v2 queue processor selects its URL trust policy from the persisted integer contract version. v1 keeps its existing ZSky allowlist; v2 uses the exact KHERADVAR host allowlist. Missing version-2 fingerprints or invalid media fail closed.
+- The KHERADVAR HMAC signing key is never copied to DANIK. The origin validates the signature and expiry when DANIK downloads the URL.
 - `202 pending` means queued only. A publication is successful only when status is `sent` and `telegram_message_id` is present. `delivery_unknown` must be reconciled manually and is never automatically retried.
 
 Configuration:
