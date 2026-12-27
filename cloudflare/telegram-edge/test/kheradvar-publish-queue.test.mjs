@@ -167,7 +167,17 @@ test("KHERADVAR queue ingress rejects missing or unsupported contract versions",
     { request_id: REQUEST_ID, text: "بدون نسخه" },
     { contract_version: 2, request_id: REQUEST_ID, text: "نسخه ناسازگار" },
   ]) {
-    const response = await worker.fetch(postRequest(body), env);
+    const response = await worker.fetch(
+      new Request("https://danik.example/external/kheradvar/publish-queue", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-KHERADVAR-PUBLISH-KEY": SECRET,
+        },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
     assert.equal(response.status, 400);
   }
   assert.equal(env.NATIVE_DB.rows.size, 0);
