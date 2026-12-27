@@ -4868,7 +4868,7 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
     declaredLength > FRASO_VIDEO_MAX_BYTES ||
     (Array.isArray(deps.allowedVideoMimeTypes) &&
       rawDeclaredLength !== null &&
-      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength)))
+      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength) || declaredLength <= 0))
   ) throw new Error("fraso_video_too_large");
 
   const reader = response.body.getReader();
@@ -4888,7 +4888,11 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
   } finally {
     reader.releaseLock();
   }
-  if (size < 12) throw new Error("fraso_video_size_invalid");
+  if (
+    size < 12 ||
+    (Array.isArray(deps.allowedVideoMimeTypes) &&
+      rawDeclaredLength !== null && declaredLength !== size)
+  ) throw new Error("fraso_video_size_invalid");
   const output = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
@@ -5060,7 +5064,11 @@ async function downloadFrasoImage(imageUrl, deps = {}) {
   } finally {
     reader.releaseLock();
   }
-  if (size < 12) throw new Error("fraso_image_size_invalid");
+  if (
+    size < 12 ||
+    (Array.isArray(deps.allowedImageMimeTypes) &&
+      rawDeclaredLength !== null && declaredLength !== size)
+  ) throw new Error("fraso_image_size_invalid");
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
