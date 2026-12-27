@@ -1936,6 +1936,7 @@ function isAllowedKheradvarSignedMediaUrl(value, env, mediaKind, nowSeconds = Ma
       url.password ||
       url.hash ||
       url.href !== value ||
+      !/^\\?expires=[0-9]+&signature=[0-9a-f]{64}$/.test(url.search) ||
       !pathMatch ||
       pathMatch[1] !== pathMatch[1].toLowerCase() ||
       entries.length !== 2 ||
