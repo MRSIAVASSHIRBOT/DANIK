@@ -5044,7 +5044,7 @@ async function downloadFrasoImage(imageUrl, deps = {}) {
     declaredLength > FRASO_IMAGE_MAX_BYTES ||
     (Array.isArray(deps.allowedImageMimeTypes) &&
       rawDeclaredLength !== null &&
-      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength)))
+      (!/^[0-9]+$/.test(rawDeclaredLength) || !Number.isSafeInteger(declaredLength) || declaredLength <= 0))
   ) throw new Error("fraso_image_too_large");
 
   const reader = response.body.getReader();
