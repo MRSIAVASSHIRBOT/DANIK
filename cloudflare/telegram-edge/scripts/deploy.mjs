@@ -434,6 +434,20 @@ const kheradvarMediaQueueAfterColumns = new Set((kheradvarMediaQueueAfter?.[0]?.
 if (!["request_id", "mode", "payload_text", "video_url", "image_url", "contract_version", "payload_hash", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => kheradvarMediaQueueAfterColumns.has(column))) {
   throw new Error("KHERADVAR media queue schema verification failed; Worker deployment stopped safely.");
 }
+const kheradvarMediaQueueColumnInfo = new Map(
+  (kheradvarMediaQueueAfter?.[0]?.results || []).map((column) => [column.name, column]),
+);
+const contractVersionColumn = kheradvarMediaQueueColumnInfo.get("contract_version");
+const payloadHashColumn = kheradvarMediaQueueColumnInfo.get("payload_hash");
+if (
+  contractVersionColumn?.type?.toUpperCase() !== "INTEGER" ||
+  Number(contractVersionColumn?.notnull) !== 1 ||
+  Number(contractVersionColumn?.dflt_value) !== 1 ||
+  payloadHashColumn?.type?.toUpperCase() !== "TEXT" ||
+  Number(payloadHashColumn?.notnull) !== 0
+) {
+  throw new Error("KHERADVAR media queue column types/defaults are unsafe; Worker deployment stopped.");
+}
 console.log("KHERADVAR media queue migration 0019 applied or already present and verified on NATIVE_DB.");
 
 
