@@ -63,8 +63,9 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             for row in database.execute("PRAGMA table_info(native_chatgpt_publish_queue)")
         }
         assert publish_queue_columns == {
-            "request_id", "mode", "payload_text", "video_url", "image_url", "status",
-            "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at",
+            "request_id", "mode", "payload_text", "video_url", "image_url",
+            "contract_version", "payload_hash", "status", "result_code",
+            "telegram_message_id", "expires_at", "created_at", "updated_at",
         }
         assert "wrapped_key" not in publish_queue_columns
 
