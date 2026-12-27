@@ -1816,6 +1816,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
       if (!row) return json({ error: "request_not_found" }, 404);
       return json({
         ok: true,
+        contract_version: 1,
         request_id: String(row.request_id),
         status: String(row.status),
         result_code: row.result_code == null ? null : String(row.result_code),
@@ -1849,9 +1850,10 @@ async function handleKheradvarPublishQueue(request, env, url) {
   const parsed = await readBoundedJson(request);
   if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
   const value = parsed.value;
-  const allowedKeys = new Set(["request_id", "text"]);
+  const allowedKeys = new Set(["contract_version", "request_id", "text"]);
   if (
     Object.keys(value).some((key) => !allowedKeys.has(key)) ||
+    value.contract_version !== 1 ||
     !Object.prototype.hasOwnProperty.call(value, "request_id") ||
     !Object.prototype.hasOwnProperty.call(value, "text")
   ) {
@@ -1892,6 +1894,7 @@ async function handleKheradvarPublishQueue(request, env, url) {
     const created = Number(inserted?.meta?.changes || 0) === 1;
     return json({
       ok: true,
+      contract_version: 1,
       request_id: requestId,
       status: String(row.status),
       duplicate: !created,
