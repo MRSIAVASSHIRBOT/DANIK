@@ -4852,7 +4852,10 @@ async function downloadFrasoVideo(videoUrl, deps = {}) {
   if (response.status >= 300 && response.status < 400) throw new Error("fraso_video_redirect_rejected");
   if (!response.ok || !response.body) throw new Error("fraso_video_download_failed");
   const contentType = String(response.headers.get("content-type") || "").split(";", 1)[0].trim().toLowerCase();
-  if (!["video/mp4", "application/octet-stream"].includes(contentType)) {
+  if (
+    !["video/mp4", "application/octet-stream"].includes(contentType) ||
+    (Array.isArray(deps.allowedVideoMimeTypes) && !deps.allowedVideoMimeTypes.includes(contentType))
+  ) {
     throw new Error("fraso_video_content_type_invalid");
   }
   const declaredLength = Number(response.headers.get("content-length") || 0);
@@ -5345,6 +5348,7 @@ export async function processChatGPTPublishQueue(env, nowMs = Date.now(), deps =
             isAllowedVideoUrl: allowedVideoUrl,
             isAllowedImageUrl: allowedImageUrl,
             allowedImageMimeTypes: ["image/jpeg", "image/png"],
+            allowedVideoMimeTypes: ["video/mp4"],
           }
         : basePublisherDeps;
       const published = isVideo
