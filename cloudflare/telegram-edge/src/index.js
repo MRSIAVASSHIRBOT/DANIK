@@ -1913,7 +1913,7 @@ function configuredKheradvarMediaHost(env) {
   if (
     !value ||
     value.length > 253 ||
-    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(value)
+    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)
   ) return null;
   return value;
 }
@@ -1924,7 +1924,7 @@ function isAllowedKheradvarSignedMediaUrl(value, env, mediaKind, nowSeconds = Ma
   if (!expectedHost) return false;
   try {
     const url = new URL(value);
-    const pathMatch = /^\\/public\\/media\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url.pathname);
+    const pathMatch = /^\/public\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url.pathname);
     const entries = Array.from(url.searchParams.entries());
     const expiresValues = url.searchParams.getAll("expires");
     const signatureValues = url.searchParams.getAll("signature");
@@ -1973,7 +1973,7 @@ async function handleKheradvarMediaPublishQueue(request, env, url) {
     return json({ error: "storage_unavailable" }, 503);
   }
 
-  const statusMatch = /^\\/external\\/kheradvar\\/media-publish-queue\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+  const statusMatch = /^\/external\/kheradvar\/media-publish-queue\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
   if (request.method === "GET" && statusMatch) {
     try {
       const row = await env.NATIVE_DB.prepare(
@@ -2035,7 +2035,7 @@ async function handleKheradvarMediaPublishQueue(request, env, url) {
   if (
     typeof text !== "string" ||
     !text.trim() ||
-    text.includes("\\u0000") ||
+    text.includes("\u0000") ||
     Array.from(text).length > 1024
   ) {
     return json({ error: "invalid_publish_payload" }, 400);
