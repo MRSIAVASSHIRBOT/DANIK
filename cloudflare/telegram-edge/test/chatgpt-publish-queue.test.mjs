@@ -185,6 +185,7 @@ test("v2 rows without a fingerprint or with a non-allowlisted media host fail cl
     contract_version: 2,
   });
   const wrongHost = row("publish", "کپشن", {
+    request_id: "22345678-1234-4234-8234-123456789abc",
     image_url: kheradvarMediaUrl(NOW_SECONDS + 600, "attacker.example.com"),
     contract_version: 2,
     payload_hash: "e".repeat(64),
