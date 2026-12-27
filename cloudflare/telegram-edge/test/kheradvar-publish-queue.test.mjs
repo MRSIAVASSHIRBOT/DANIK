@@ -142,6 +142,15 @@ test("KHERADVAR media v2 rejects invalid URL authority, path, query, expiry, and
     env,
   );
   assert.equal(empty.status, 400);
+  const oversizedUtf16 = await worker.fetch(
+    mediaPostRequest({
+      request_id: REQUEST_ID,
+      text: "😀".repeat(513),
+      image_url: mediaUrl(),
+    }),
+    env,
+  );
+  assert.equal(oversizedUtf16.status, 400);
   assert.equal(env.NATIVE_DB.rows.size, 0);
 });
 
