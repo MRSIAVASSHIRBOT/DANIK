@@ -5101,12 +5101,18 @@ async function createFrasoPostDraft(env, message, deps, nowMs, videoUrl = null, 
       : "روش استفاده:\n/post متن کامل پست\n\nمتن باید بین ۱ تا ۳۸۰۰ نویسه باشد.", deps);
     return { status: "invalid_post" };
   }
-  if (hasVideo && !isAllowedZskyVideoUrl(videoUrl)) {
-    await reply(env, message.chatId, "نشانی ویدئوی ZSky معتبر نیست؛ هیچ فایلی دریافت یا منتشر نشد.", deps);
+  const validateVideoUrl = typeof deps.isAllowedVideoUrl === "function"
+    ? deps.isAllowedVideoUrl
+    : isAllowedZskyVideoUrl;
+  const validateImageUrl = typeof deps.isAllowedImageUrl === "function"
+    ? deps.isAllowedImageUrl
+    : isAllowedZskyImageUrl;
+  if (hasVideo && !validateVideoUrl(videoUrl)) {
+    await reply(env, message.chatId, "نشانی ویدئو معتبر نیست؛ هیچ فایلی دریافت یا منتشر نشد.", deps);
     return { status: "invalid_video_url" };
   }
-  if (hasImage && !isAllowedZskyImageUrl(imageUrl)) {
-    await reply(env, message.chatId, "نشانی تصویر ZSky معتبر نیست؛ هیچ فایلی دریافت یا منتشر نشد.", deps);
+  if (hasImage && !validateImageUrl(imageUrl)) {
+    await reply(env, message.chatId, "نشانی تصویر معتبر نیست؛ هیچ فایلی دریافت یا منتشر نشد.", deps);
     return { status: "invalid_image_url" };
   }
   const channelId = configuredFrasoChannel(env);
