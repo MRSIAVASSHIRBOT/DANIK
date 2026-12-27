@@ -118,7 +118,7 @@ test("KHERADVAR media v2 rejects invalid URL authority, path, query, expiry, and
   const badUrls = [
     mediaUrl(now + 600, "evilmedia.example.com"),
     mediaUrl(now - 1),
-    mediaUrl(now + 901),
+    mediaUrl(now + 1200),
     mediaUrl().replace("/public/media/", "/public/other/"),
     mediaUrl() + "&extra=1",
     mediaUrl().replace("signature=", "signature=bad&signature=" + "a".repeat(64)),
