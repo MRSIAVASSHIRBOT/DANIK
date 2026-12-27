@@ -2037,7 +2037,7 @@ async function handleKheradvarMediaPublishQueue(request, env, url) {
     typeof text !== "string" ||
     !text.trim() ||
     text.includes("\u0000") ||
-    Array.from(text).length > 1024
+    text.length > 1024
   ) {
     return json({ error: "invalid_publish_payload" }, 400);
   }
