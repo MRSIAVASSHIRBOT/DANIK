@@ -1,6 +1,6 @@
 # Cloudflare Telegram Edge Bridge — observed state
 
-**Verification date:** 2026-11-20  
+**Historical verification date:** 2026-11-20  
 **Repository main inspected:** `edc1b6bc9048fa0843e0623d8177efcd88c8f33f`  
 **Cloudflare account state:** read-only inspection
 
