@@ -40,7 +40,7 @@ fails clearly; it never silently switches backends.
 
 ```bash
 pytest tests/test_spatial_audio.py
-python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 2 --iterations 7
+python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30
 ```
 
 The benchmark uses synthetic mono/stereo PCM only, checks output parity before
