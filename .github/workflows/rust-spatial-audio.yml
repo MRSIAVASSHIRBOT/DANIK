@@ -84,7 +84,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 2 --iterations 7 > artifacts/danik-spatial-audio-${{ runner.os }}.json
+          python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30 > artifacts/danik-spatial-audio-${{ runner.os }}.json
           python -m json.tool artifacts/danik-spatial-audio-${{ runner.os }}.json > /dev/null
 
       - name: Upload benchmark report
