@@ -26,9 +26,9 @@ Environment references in the script include Telegram token/webhook secrets, num
 
 ## Intended trust boundaries
 
-Telegram -> Cloudflare Worker webhook/queue -> authenticated bridge adapter -> EL_AI command/application logic -> scoped MR_SIAVASH_HUB_AI API.
+Telegram -> Cloudflare Worker webhook/queue -> authenticated bridge adapter -> DANIK command/application logic -> scoped KHERADVAR API.
 
-MR_SIAVASH_AI's public Gateway is not a substitute for the private Hub API. It must not receive private memory, task data, Hub tokens or owner context.
+FARASOO's public Gateway is not a substitute for the private KHERADVAR API. It must not receive private memory, task data, KHERADVAR tokens or owner context.
 
 ## Integration gap / next engineering slice
 
@@ -40,8 +40,8 @@ The next safe implementation slice is to add a bridge client/worker interface to
 2. Uses existing Telegram command routing and authorization behavior rather than duplicating business logic at the edge.
 3. Claims work using the edge lease contract; completes only with the matching lease token.
 4. Preserves update idempotency and safe failure behavior.
-5. Rejects unknown commands, non-private chats, and non-owner commands according to existing EL_AI policy.
-6. Uses only an HTTPS, explicitly allowlisted, owner-scoped Hub endpoint; never a localhost URL from Cloudflare.
+5. Rejects unknown commands, non-private chats, and non-owner commands according to existing DANIK policy.
+6. Uses only an HTTPS, explicitly allowlisted, owner-scoped KHERADVAR endpoint; never a localhost URL from Cloudflare.
 7. Adds tests for invalid signatures, malformed/oversized payloads, duplicate updates, expired/replaced leases, transient failure and safe completion.
 
 ## Release acceptance gates
@@ -49,7 +49,7 @@ The next safe implementation slice is to add a bridge client/worker interface to
 - Confirm the Worker’s D1 bindings/schema and deployed source provenance.
 - Confirm secret presence without revealing secret values.
 - Validate webhook registration by read-back and verify Telegram delivery using owner-controlled credentials.
-- Implement and test the hosted bridge adapter and private Hub reachability.
+- Implement and test the hosted bridge adapter and private KHERADVAR reachability.
 - Confirm production privacy settings, bounded retries, observability and rollback.
 - Complete owner/admin review before production secret/configuration changes or deployment.
 
@@ -81,7 +81,7 @@ The deployed source shows that `/ready` checks the presence of the Telegram toke
 - Delivery of a real owner Telegram message through the webhook.
 - D1 schema and table availability; no SQL or rows were queried.
 - A signed `/bridge/pull` and `/bridge/complete` round-trip.
-- EL_AI Python bridge-client connectivity and private Hub integration.
+- DANIK Python bridge-client connectivity and private Hub integration.
 - End-to-end owner command routing and response delivery.
 
 No webhook setup call, Telegram API request, D1 query, bridge request, secret mutation, Worker deployment, route change, or production configuration change was performed. The edge Worker is live and ready according to its own health predicate, but the Telegram bot is **not** yet accepted as end-to-end operational.
@@ -143,10 +143,10 @@ The Cloudflare live Worker settings read on 2026-11-22 did not contain a `TELEGR
 The development sample sets a separate `mr-siavash-el-ai-edge-dev` URL, uses its own D1 database name, and intentionally omits Cron Triggers. No development Worker or D1 database has been created by this source/configuration change.
 
 
-## Hub pairing status projection — 2026-12-11
+## KHERADVAR pairing status projection — 2026-12-11
 
-The Mini App connection view now separates Local Bridge transport liveness from the local EL_AI installation's Hub pairing state. On each signed `/bridge/pull`, the local Python consumer sends a cached (30-second refresh interval) projection obtained from the Hub's authenticated `GET /integrations/telegram/status` endpoint. Only a fixed status enum, the allowlisted scope names, and a Unix check timestamp are transmitted. Cloudflare D1 stores this projection in `bridge_hub_status`; the access and refresh credentials remain in the EL_AI OS credential vault.
+The Mini App connection view now separates Local Bridge transport liveness from the local DANIK installation's KHERADVAR pairing state. On each signed `/bridge/pull`, the local Python consumer sends a cached (30-second refresh interval) projection obtained from the KHERADVAR's authenticated `GET /integrations/telegram/status` endpoint. Only a fixed status enum, the allowlisted scope names, and a Unix check timestamp are transmitted. Cloudflare D1 stores this projection in `bridge_hub_status`; the access and refresh credentials remain in the EL_AI OS credential vault.
 
-The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every Hub API operation still performs Hub-side scope and owner checks. The Worker does not call the local Hub, open a tunnel, or receive Hub credentials.
+The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every KHERADVAR API operation still performs KHERADVAR-side scope and owner checks. The Worker does not call the local Hub, open a tunnel, or receive Hub credentials.
 
-Production acceptance still requires the owner to run the local EL_AI Bridge consumer and verify the Mini App shows the expected Hub state. The Worker deployment alone cannot prove that the local machine is running or paired.
+Production acceptance still requires the owner to run the local EL_AI Bridge consumer and verify the Mini App shows the expected KHERADVAR state. The Worker deployment alone cannot prove that the local machine is running or paired.
