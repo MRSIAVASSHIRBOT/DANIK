@@ -228,3 +228,29 @@ def test_pyav_fallback_stops_before_decoding_past_duration_limit(monkeypatch):
 
     with pytest.raises(SpatialAudioError, match="duration"):
         process_spatial_audio_bytes(b"OggS" + b"bounded-test-payload", max_duration_seconds=1)
+
+
+@pytest.mark.parametrize("channels", [1, 2])
+@pytest.mark.parametrize("wet", [0.0, 0.12, 0.35])
+def test_optional_rust_backend_matches_numpy_reference(monkeypatch, channels, wet):
+    pytest.importorskip("el_ai_rust_audio")
+    rng = np.random.default_rng(20261228)
+    samples = rng.uniform(-0.75, 0.75, size=(12_000, channels)).astype(np.float32)
+    config = SpatialAudioConfig(rotation_seconds=2.5, wet=wet)
+
+    monkeypatch.setenv("EL_AI_SPATIAL_AUDIO_BACKEND", "numpy")
+    expected = render_spatial_audio(samples, 16_000, config)
+
+    monkeypatch.setenv("EL_AI_SPATIAL_AUDIO_BACKEND", "rust")
+    actual = render_spatial_audio(samples, 16_000, config)
+
+    assert actual.shape == expected.shape == (12_000, 2)
+    assert actual.dtype == expected.dtype == np.float32
+    assert np.isfinite(actual).all()
+    np.testing.assert_allclose(actual, expected, rtol=2e-5, atol=2e-6)
+
+
+def test_unknown_spatial_audio_backend_is_rejected(monkeypatch):
+    monkeypatch.setenv("EL_AI_SPATIAL_AUDIO_BACKEND", "fastest")
+    with pytest.raises(SpatialAudioError, match="must be 'numpy' or 'rust'"):
+        render_spatial_audio(np.zeros(1000, dtype=np.float32), 16_000)
