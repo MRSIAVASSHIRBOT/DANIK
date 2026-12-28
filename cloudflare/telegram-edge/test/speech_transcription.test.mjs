@@ -48,6 +48,13 @@ test("Whisper output is sanitized and bounded", async () => {
   assert.equal(text.slice(0, 2), "AB");
 });
 
+test("Persian transcript normalizes Arabic Yeh and Kaf without rewriting words", async () => {
+  const text = await transcribeAudioBuffer({}, new Uint8Array([1]), {
+    runWhisper: async () => ({ text: "سلام يكي" }),
+  });
+  assert.equal(text, "سلام یکی");
+});
+
 test("invalid or empty model output is rejected", async () => {
   await assert.rejects(
     () => transcribeAudioBuffer({}, new Uint8Array([1]), { runWhisper: async () => ({ language: "fa" }) }),
