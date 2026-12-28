@@ -81,7 +81,7 @@ The deployed source shows that `/ready` checks the presence of the Telegram toke
 - Delivery of a real owner Telegram message through the webhook.
 - D1 schema and table availability; no SQL or rows were queried.
 - A signed `/bridge/pull` and `/bridge/complete` round-trip.
-- DANIK Python bridge-client connectivity and private Hub integration.
+- DANIK Python bridge-client connectivity and private KHERADVAR integration.
 - End-to-end owner command routing and response delivery.
 
 No webhook setup call, Telegram API request, D1 query, bridge request, secret mutation, Worker deployment, route change, or production configuration change was performed. The edge Worker is live and ready according to its own health predicate, but the Telegram bot is **not** yet accepted as end-to-end operational.
@@ -94,7 +94,7 @@ The merged mainline implementation adds an explicit runtime selector:
 
 - `TELEGRAM_TRANSPORT=local_polling` (default) keeps the existing Telegram Bot API long-polling runtime.
 - `TELEGRAM_TRANSPORT=cloudflare_bridge` starts only the signed Cloudflare bridge consumer. It does not instantiate the local Telegram Bot API client or call `getUpdates`, preventing two competing update consumers.
-- Bridge mode requires `TELEGRAM_BRIDGE_URL`, `TELEGRAM_BRIDGE_SHARED_SECRET` (at least 32 characters), a non-empty `TELEGRAM_OWNER_IDS` allowlist, and `HUB_INTEGRATION_ENABLED=true` with the normal Hub URL policy. The bot token is not required by the Python bridge consumer because Telegram ingress and reply delivery remain on the Worker.
+- Bridge mode requires `TELEGRAM_BRIDGE_URL`, `TELEGRAM_BRIDGE_SHARED_SECRET` (at least 32 characters), a non-empty `TELEGRAM_OWNER_IDS` allowlist, and `HUB_INTEGRATION_ENABLED=true` with the normal KHERADVAR URL policy. The bot token is not required by the Python bridge consumer because Telegram ingress and reply delivery remain on the Worker.
 - The bridge handler accepts `{command: "pair", pairing_code: ...}` and bounded `{command: "dispatch", text: ...}` payloads for a fixed owner KHERADVAR command allowlist. Python independently validates the private owner identity, exact payload keys, bounded single-line text, and command allowlist before reusing `_owner_hub_command`. Background-notification commands and binary `/videorenderdownload` remain excluded until periodic notifications and file upload are implemented for bridge mode.
 - Bridge mode loads the durable local `task-plans.json` store and starts a stop-aware five-second dependency scheduler. It advances only plans explicitly started with `/taskplanrun`; dependent steps are submitted after all prerequisites succeed and use stable KHERADVAR idempotency keys. It does not create a Telegram task-watch store, so progress is inspected manually with `/taskplanstatus`; notification commands remain excluded.
 - The local Python process still needs a trusted OS keyring for KHERADVAR credential storage. If that keyring is unavailable, bridge mode exits rather than falling back to insecure credential storage.
@@ -107,7 +107,7 @@ TELEGRAM_BRIDGE_URL=https://mr-siavash-el-ir-bot.mrsiavashirbot.workers.dev
 TELEGRAM_BRIDGE_SHARED_SECRET=<the same secret configured on the Worker>
 TELEGRAM_OWNER_IDS=<numeric owner Telegram ID>
 HUB_INTEGRATION_ENABLED=true
-HUB_API_BASE_URL=https://<your-private-Hub-endpoint>
+HUB_API_BASE_URL=https://<your-private-KHERADVAR-endpoint>
 HUB_ALLOW_REMOTE=true
 ```
 
@@ -132,7 +132,7 @@ A read-only Cloudflare source export was used to seed the version-controlled Wor
 
 The application-owned D1 schema was also read without writes and recorded in `cloudflare/telegram-edge/migrations/0001_initial.sql`. It contains the four application tables and four indexes; Cloudflare's internal `_cf_KV` table is excluded. No production database identifier, secret value, or account identifier was copied into Git.
 
-A Node built-in test suite and a dedicated GitHub Actions workflow cover webhook-registration network diagnostics and Telegram API read-back. The source and tests are being introduced on a feature branch; **this is not a production deployment**. The live Worker, webhook registration, secrets, D1 data and settings have not been changed by this source export.
+A Node built-in test suite and a dedicated __PRESERVE_GITKHERADVAR__ Actions workflow cover webhook-registration network diagnostics and Telegram API read-back. The source and tests are being introduced on a feature branch; **this is not a production deployment**. The live Worker, webhook registration, secrets, D1 data and settings have not been changed by this source export.
 
 ## Environment-specific webhook URL contract — 2026-11-23
 
@@ -147,6 +147,6 @@ The development sample sets a separate `mr-siavash-el-ai-edge-dev` URL, uses its
 
 The Mini App connection view now separates Local Bridge transport liveness from the local DANIK installation's KHERADVAR pairing state. On each signed `/bridge/pull`, the local Python consumer sends a cached (30-second refresh interval) projection obtained from the KHERADVAR's authenticated `GET /integrations/telegram/status` endpoint. Only a fixed status enum, the allowlisted scope names, and a Unix check timestamp are transmitted. Cloudflare D1 stores this projection in `bridge_hub_status`; the access and refresh credentials remain in the DANIK OS credential vault.
 
-The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every KHERADVAR API operation still performs KHERADVAR-side scope and owner checks. The Worker does not call local KHERADVAR, open a tunnel, or receive Hub credentials.
+The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every KHERADVAR API operation still performs KHERADVAR-side scope and owner checks. The Worker does not call local KHERADVAR, open a tunnel, or receive KHERADVAR credentials.
 
 Production acceptance still requires the owner to run the local DANIK Bridge consumer and verify the Mini App shows the expected KHERADVAR state. The Worker deployment alone cannot prove that the local machine is running or paired.
