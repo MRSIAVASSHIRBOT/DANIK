@@ -1,0 +1,105 @@
+name: DANIK Rust Spatial Audio Pilot
+
+on:
+  pull_request:
+    paths:
+      - "native/rust_audio/**"
+      - "src/el_ai/media/spatial_audio.py"
+      - "tests/test_spatial_audio.py"
+      - "scripts/benchmark_spatial_audio.py"
+      - "scripts/compare_spatial_audio_file.py"
+      - ".github/workflows/rust-spatial-audio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: danik-rust-audio-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity-and-benchmark:
+    name: Rust audio parity / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          rust-src-dir: native/rust_audio
+
+      - name: Install Python test and build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.26,<3" "soundfile>=0.12,<1" "psutil>=6.1,<8" pytest "maturin>=1.17,<1.18"
+          python -m pip install -e . --no-deps
+
+      - name: Format and build Rust extension
+        run: |
+          cargo fmt --manifest-path native/rust_audio/Cargo.toml -- --check
+          maturin build --release --manifest-path native/rust_audio/Cargo.toml --out dist
+
+      - name: Install Rust extension (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $wheel = Get-ChildItem dist -Filter "*.whl" | Select-Object -First 1
+          if (-not $wheel) { throw "Maturin produced no wheel." }
+          python -m pip install $wheel.FullName
+
+      - name: Install Rust extension (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python -m pip install dist/*.whl
+
+      - name: Test NumPy and Rust parity
+        run: python -m pytest -q tests/test_spatial_audio.py
+
+      - name: Validate owner-device real-file comparison CLI
+        run: |
+          python -m py_compile scripts/compare_spatial_audio_file.py
+          python scripts/compare_spatial_audio_file.py --help
+
+      - name: Run backend benchmark (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $report = & python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30
+          if ($LASTEXITCODE -ne 0) { throw "Spatial-audio benchmark failed with exit code $LASTEXITCODE" }
+          $report | Set-Content -Path artifacts/danik-spatial-audio-${{ runner.os }}.json -Encoding utf8
+          Get-Content artifacts/danik-spatial-audio-${{ runner.os }}.json -Raw | ConvertFrom-Json | Out-Null
+
+      - name: Run backend benchmark (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30 > artifacts/danik-spatial-audio-${{ runner.os }}.json
+          python -m json.tool artifacts/danik-spatial-audio-${{ runner.os }}.json > /dev/null
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: danik-spatial-audio-${{ runner.os }}
+          path: |
+            artifacts/*.json
+            dist/*.whl
+            native/rust_audio/Cargo.lock
+          if-no-files-found: error
+          retention-days: 14

@@ -7,6 +7,7 @@ It adds time-varying interaural level/time cues and short cross-channel echoes.
 from __future__ import annotations
 
 import argparse
+import os
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,6 +87,24 @@ def render_spatial_audio(samples: Any, sample_rate: int, config: SpatialAudioCon
         raise SpatialAudioError("audio exceeds the configured duration limit")
     if not np.isfinite(audio).all():
         raise SpatialAudioError("audio contains NaN or infinite samples")
+
+    backend = os.environ.get("EL_AI_SPATIAL_AUDIO_BACKEND", "numpy").strip().casefold()
+    if backend not in {"numpy", "rust"}:
+        raise SpatialAudioError("EL_AI_SPATIAL_AUDIO_BACKEND must be 'numpy' or 'rust'")
+    if backend == "rust":
+        try:
+            from el_ai_rust_audio import render_spatial_audio as rust_render
+        except ImportError as exc:  # pragma: no cover - depends on optional native build
+            raise SpatialAudioError(
+                "Rust audio backend is not installed. Build the optional native/rust_audio package first."
+            ) from exc
+        contiguous_audio = np.ascontiguousarray(audio, dtype=np.float32)
+        return rust_render(
+            contiguous_audio,
+            sample_rate,
+            float(settings.rotation_seconds),
+            float(settings.wet),
+        )
 
     # Rotate the stereo mid signal as one source while retaining a restrained
     # side signal. This avoids collapsing ordinary stereo music to mono and keeps
