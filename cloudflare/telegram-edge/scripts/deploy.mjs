@@ -1,6 +1,7 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
 import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, assertNativeChannelPostTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
+import { assertBindings, assertOptionalDnsHostnameBinding, withOptionalBindings } from "./deploy-bindings.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,19 +62,6 @@ async function api(method, path, body) {
   }
   return payload.result;
 }
-function bindingInventory(bindings) {
-  return (bindings || []).map(({ name, type }) => [name, type].join(":")).sort();
-}
-function assertBindings(bindings, label, expectedInventories = [expectedBindings]) {
-  const actual = bindingInventory(bindings);
-  const matches = expectedInventories.some((expectedPairs) => {
-    const expected = expectedPairs.map(([name, type]) => `${name}:${type}`).sort();
-    return JSON.stringify(actual) === JSON.stringify(expected);
-  });
-  if (!matches) {
-    throw new Error(`${label}: Worker binding inventory changed; deployment stopped safely.`);
-  }
-}
 function activeVersion(deployments) {
   const latest = deployments?.[0];
   const versions = latest?.versions || [];
@@ -86,7 +74,16 @@ function activeVersion(deployments) {
 const settingsBefore = await api("GET", `${basePath}/settings`);
 const previousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
 const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
-assertBindings(settingsBefore.bindings, "Pre-deploy check", [preBusinessBindings, previousBindings, expectedBindings]);
+const mediaHostBindingName = "KHERADVAR_PUBLIC_MEDIA_HOST";
+const mediaHostBindingPresentBefore = assertOptionalDnsHostnameBinding(
+  settingsBefore.bindings,
+  mediaHostBindingName,
+);
+const preDeployBindingInventories = withOptionalBindings(
+  [preBusinessBindings, previousBindings, expectedBindings],
+  [[mediaHostBindingName, "plain_text"]],
+);
+assertBindings(settingsBefore.bindings, "Pre-deploy check", preDeployBindingInventories);
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -499,7 +496,18 @@ try {
   if (!versionId) throw new Error("Cloudflare did not return a Worker version ID.");
 
   const version = await getUploadedVersionWithRetry(api, basePath, versionId);
-  assertBindings(version.resources?.bindings, "Uploaded-version verification");
+  const mediaHostBindingPresentInVersion = assertOptionalDnsHostnameBinding(
+    version.resources?.bindings,
+    mediaHostBindingName,
+  );
+  if (mediaHostBindingPresentInVersion !== mediaHostBindingPresentBefore) {
+    throw new Error("Uploaded-version verification failed: KHERADVAR media host binding was not preserved.");
+  }
+  assertBindings(
+    version.resources?.bindings,
+    "Uploaded-version verification",
+    withOptionalBindings([expectedBindings], [[mediaHostBindingName, "plain_text"]]),
+  );
 
   const deploymentsImmediatelyBefore = await api("GET", `${basePath}/deployments`);
   const stillActiveVersionId = activeVersion(deploymentsImmediatelyBefore.deployments);
@@ -525,7 +533,18 @@ try {
     if (latest?.versions?.length !== 1 || latest.versions[0].version_id !== versionId || latest.versions[0].percentage !== 100) {
       throw new Error("Post-deploy verification failed: new version is not serving 100% traffic.");
     }
-    assertBindings(settingsAfter.bindings, "Post-deploy check");
+    const mediaHostBindingPresentAfter = assertOptionalDnsHostnameBinding(
+      settingsAfter.bindings,
+      mediaHostBindingName,
+    );
+    if (mediaHostBindingPresentAfter !== mediaHostBindingPresentBefore) {
+      throw new Error("Post-deploy verification failed: KHERADVAR media host binding changed unexpectedly.");
+    }
+    assertBindings(
+      settingsAfter.bindings,
+      "Post-deploy check",
+      withOptionalBindings([expectedBindings], [[mediaHostBindingName, "plain_text"]]),
+    );
     if (settingsAfter.compatibility_date !== compatibilityDate) {
       throw new Error("Post-deploy verification failed: compatibility date changed unexpectedly.");
     }
