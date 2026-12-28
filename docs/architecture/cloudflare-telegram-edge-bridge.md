@@ -132,7 +132,7 @@ A read-only Cloudflare source export was used to seed the version-controlled Wor
 
 The application-owned D1 schema was also read without writes and recorded in `cloudflare/telegram-edge/migrations/0001_initial.sql`. It contains the four application tables and four indexes; Cloudflare's internal `_cf_KV` table is excluded. No production database identifier, secret value, or account identifier was copied into Git.
 
-A Node built-in test suite and a dedicated __PRESERVE_GITKHERADVAR__ Actions workflow cover webhook-registration network diagnostics and Telegram API read-back. The source and tests are being introduced on a feature branch; **this is not a production deployment**. The live Worker, webhook registration, secrets, D1 data and settings have not been changed by this source export.
+A Node built-in test suite and a dedicated GitHub Actions workflow cover webhook-registration network diagnostics and Telegram API read-back. The source and tests are being introduced on a feature branch; **this is not a production deployment**. The live Worker, webhook registration, secrets, D1 data and settings have not been changed by this source export.
 
 ## Environment-specific webhook URL contract — 2026-11-23
 
