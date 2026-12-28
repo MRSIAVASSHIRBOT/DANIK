@@ -36,14 +36,14 @@ DANIK owns Telegram updates, Telegram user/chat identity, command parsing, deliv
 
 The coordinated request-correlation implementation is merged into the default branches through [DANIK PR #31](https://github.com/MRSIAVASSHIRBOT/DANIK/pull/31) and [KHERADVAR PR #394](https://github.com/MRSIAVASSHIRBOT/KHERADVAR/pull/394). The canonical Hub v1 manifest marks `X-Request-ID` as standardized.
 
-- EL_AI assigns a canonical lowercase UUIDv4 to each logical KHERADVAR operation and to each independent public Website Gateway request.
+- DANIK assigns a canonical lowercase UUIDv4 to each logical KHERADVAR operation and to each independent public Website Gateway request.
 - KHERADVAR validates canonical lowercase UUIDs (versions 1–8), replaces missing or invalid values with a server-generated UUIDv4, stores the canonical value in request state, and returns it in `X-Request-ID` on handled HTTP responses.
-- On one authorized KHERADVAR operation receiving HTTP 401, EL_AI refreshes credentials using a separate request ID, then replays the original operation at most once using the original request ID. A second 401 is surfaced; no generic retries or backoff are performed.
+- On one authorized KHERADVAR operation receiving HTTP 401, DANIK refreshes credentials using a separate request ID, then replays the original operation at most once using the original request ID. A second 401 is surfaced; no generic retries or backoff are performed.
 - KHERADVAR and DANIK logs contain `request_id`, HTTP `method`, route template, `status_code`, monotonic `duration_ms`, and bounded `outcome`. Task IDs are represented as route placeholders.
 - Query strings, request bodies, Telegram identities, client IDs, credentials, and raw URLs are excluded from correlation logs.
-- Public Website Gateway request IDs are independent; they are not forwarded to the private Hub and do not imply a shared request context.
+- Public FARASOO Gateway request IDs are independent; they are not forwarded to the private KHERADVAR and do not imply a shared request context.
 
-Request IDs are diagnostic metadata only. They do not grant permissions or provide idempotency. The public Gateway remains public-only and cannot call private KHERADVAR routes or hold Hub credentials.
+Request IDs are diagnostic metadata only. They do not grant permissions or provide idempotency. The public Gateway remains public-only and cannot call private KHERADVAR routes or hold KHERADVAR credentials.
 
 ## Compatibility
 
