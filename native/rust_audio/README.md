@@ -10,7 +10,7 @@ From the repository root, install the audio dependencies and maturin:
 
 ```powershell
 python -m pip install -e ".[audio]"
-python -m pip install "maturin>=1.17,<1.18"
+python -m pip install "maturin>=1.17,<1.18" "psutil>=6.1,<8"
 cd native/rust_audio
 maturin develop --release
 cd ../..
@@ -42,6 +42,9 @@ fails clearly; it never silently switches backends.
 pytest tests/test_spatial_audio.py
 python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30
 ```
+
+Install the optional benchmark-only RSS sampler before running the benchmark:
+`python -m pip install "psutil>=6.1,<8"`.
 
 The benchmark uses synthetic mono/stereo PCM only, checks output parity before
 timing, alternates backend order, and reports wall-clock and process CPU timings.
