@@ -57,5 +57,8 @@ It does not read user files, upload audio, or contact a network service.
 - Default production behavior remains NumPy unless the owner explicitly sets
   `EL_AI_SPATIAL_AUDIO_BACKEND=rust`.
 
-The extension must pass parity tests and show a repeatable benefit on the target
-machines before becoming a default or a bundled dependency.
+The parity suite compares NumPy and Rust for randomized mono/stereo input plus
+silence, impulses and high-peak signals at 8, 16, 44.1 and 48 kHz. The extension
+must pass parity tests and show a repeatable benefit on target machines before
+becoming a default or a bundled dependency. Peak-memory and perceptual-quality
+checks remain separate acceptance gates.
