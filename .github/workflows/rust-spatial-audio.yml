@@ -45,7 +45,7 @@ jobs:
       - name: Install Python test and build dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "numpy>=1.26,<3" "soundfile>=0.12,<1" pytest "maturin>=1.17,<1.18"
+          python -m pip install "numpy>=1.26,<3" "soundfile>=0.12,<1" "psutil>=6.1,<8" pytest "maturin>=1.17,<1.18"
           python -m pip install -e . --no-deps
 
       - name: Format and build Rust extension
