@@ -30,13 +30,13 @@ test("optional KHERADVAR media host keeps old deployment binding inventories val
 });
 
 test("optional media host can be absent for legacy text-only deployments", () => {
-  assert.equal(assertOptionalDnsHostnameBinding([], host[0]), false);
+  assert.equal(assertOptionalDnsHostnameBinding([], host[0]), null);
 });
 
 test("configured media host must be a single canonical lowercase DNS hostname", () => {
   assert.equal(assertOptionalDnsHostnameBinding([
     { name: host[0], type: "plain_text", text: "media.farasoo.cv" },
-  ], host[0]), true);
+  ], host[0]), "media.farasoo.cv");
 
   for (const text of [
     "",
