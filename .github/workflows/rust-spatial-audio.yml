@@ -74,7 +74,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          $report = & python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 2 --iterations 7
+          $report = & python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --iterations 30
           if ($LASTEXITCODE -ne 0) { throw "Spatial-audio benchmark failed with exit code $LASTEXITCODE" }
           $report | Set-Content -Path artifacts/danik-spatial-audio-${{ runner.os }}.json -Encoding utf8
           Get-Content artifacts/danik-spatial-audio-${{ runner.os }}.json -Raw | ConvertFrom-Json | Out-Null
