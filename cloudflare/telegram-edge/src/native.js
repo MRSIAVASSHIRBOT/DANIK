@@ -1572,6 +1572,7 @@ const BUSINESS_AUTONOMY_JSON_SCHEMA = {
 };
 
 const BUSINESS_AUTONOMY_JSON_MODELS = new Set([
+  "@cf/zai-org/glm-4.7-flash",
   "@cf/meta/llama-3.1-8b-instruct-fast",
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 ]);
