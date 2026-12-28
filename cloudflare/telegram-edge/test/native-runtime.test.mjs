@@ -575,6 +575,36 @@ test("Rich profile and stats renderers use native tables and expandable details"
   assert.doesNotMatch(search, /EL_AI|MR_SIAVASH_EL_AI/);
 });
 
+test("public assistant uses the multilingual default when the configured model is retired", async () => {
+  const db = new MemoryD1();
+  const env = {
+    ...environment(db),
+    AI_MODEL: "@cf/meta/llama-3.2-3b-instruct",
+  };
+  let observed = null;
+  const result = await handleNativeTelegramUpdate(env, {
+    update_id: 501,
+    message: {
+      text: "چرا آسمان آبی است؟",
+      from: { id: 987654321, language_code: "fa" },
+      chat: { id: 987654321, type: "private" },
+    },
+  }, {
+    sendMessage: async () => {},
+    runAI: async (_env, model, input) => {
+      observed = { model, input };
+      return { response: "به دلیل پراکندگی رایلی نور." };
+    },
+  });
+
+  assert.equal(result.status, "replied");
+  assert.equal(observed.model, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(observed.input.max_tokens, 1000);
+  assert.equal(observed.input.temperature, 0.35);
+  assert.match(observed.input.messages[0].content, /accuracy-first/);
+  assert.match(observed.input.messages[0].content, /live information has not been checked/);
+});
+
 test("/model lists only configured models and persists an owner-selected model", async () => {
   const db = new MemoryD1();
   const env = {
@@ -1466,7 +1496,7 @@ test("builds a bounded model context from recent user and assistant turns", () =
   assert.equal(messages[0].role, "system");
   assert.equal(messages.length, 10);
   assert.equal(messages.at(-1).content, "current question");
-  assert.ok(messages.every((item) => item.content.length <= 1600));
+  assert.ok(messages.filter((item) => item.role === "user" || item.role === "assistant").every((item) => item.content.length <= 1600));
 });
 
 test("processes an owner message with AI and persists only ciphertext", async () => {

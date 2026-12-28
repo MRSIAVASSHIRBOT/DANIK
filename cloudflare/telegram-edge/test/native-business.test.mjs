@@ -1228,7 +1228,7 @@ test("Business AI autonomy uses a JSON-Mode model and accepts Workers AI structu
     [],
     async (_env, model, input) => {
       modelUsed = model;
-      assert.equal(model, "@cf/meta/llama-3.1-8b-instruct-fast");
+      assert.equal(model, "@cf/zai-org/glm-4.7-flash");
       assert.deepEqual(input.response_format, {
         type: "json_schema",
         json_schema: {
@@ -1257,7 +1257,7 @@ test("Business AI autonomy uses a JSON-Mode model and accepts Workers AI structu
   await handleNativeTelegramUpdate(env, ownerUpdate("/bizautonomy all", 850), deps);
   const result = await handleNativeBusinessUpdate(env, customerUpdate({}, 851), deps);
   assert.equal(result.status, "business_autonomy_reply_sent");
-  assert.equal(modelUsed, "@cf/meta/llama-3.1-8b-instruct-fast");
+  assert.equal(modelUsed, "@cf/zai-org/glm-4.7-flash");
   const customerSend = calls.find((call) =>
     call.method === "sendMessage" &&
     call.params.business_connection_id === "business-connection-1" &&
