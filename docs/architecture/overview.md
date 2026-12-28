@@ -11,9 +11,11 @@ DANIK is the personal conversational agent and Telegram-facing interface for the
 
 No shared database, inherited permissions, ambient trust, public tunnel to private services or implicit authority between products is permitted.
 
+> Compatibility note: `HUB_INTEGRATION_ENABLED`, `HubClient`, `src/el_ai/integrations/hub.py` and the `hub_url` credential field are retained internal identifiers. They do not represent a separate product or current portfolio name.
+
 ## KHERADVAR ToolRegistry and device authorization boundary
 
-DANIK's paired Telegram __PRESERVE_KHERADVARCLIENT__ is authorized only through KHERADVAR's `require_telegram_scope` contract. The current `tools:read` scope exposes the non-secret `telegram_tool_catalog.v1` catalog and explicitly reports `execution_authorized=false`. KHERADVAR's generic `/tools/*` catalog, grant, approval and invocation endpoints require the separate owner web session (`require_user`), so DANIK must not call them with a paired Telegram token or persist that web session. Safe ToolRegistry execution requires a KHERADVAR-published Telegram-scoped contract that preserves owner grant, paired-client scope, one-use action approval, revocation recheck and audit. The same boundary blocks a safe DANIK device adapter today; `device.registry.list` and `device.app_launch.submit` remain KHERADVAR ToolRegistry tools, not direct Telegram `/integrations/telegram/devices...` routes.
+DANIK's paired Telegram KHERADVAR client adapter is authorized only through KHERADVAR's `require_telegram_scope` contract. The current `tools:read` scope exposes the non-secret `telegram_tool_catalog.v1` catalog and explicitly reports `execution_authorized=false`. KHERADVAR's generic `/tools/*` catalog, grant, approval and invocation endpoints require the separate owner web session (`require_user`), so DANIK must not call them with a paired Telegram token or persist that web session. Safe ToolRegistry execution requires a KHERADVAR-published Telegram-scoped contract that preserves owner grant, paired-client scope, one-use action approval, revocation recheck and audit. The same boundary blocks a safe DANIK device adapter today; `device.registry.list` and `device.app_launch.submit` remain KHERADVAR ToolRegistry tools, not direct Telegram `/integrations/telegram/devices...` routes.
 
 ## Historical production topology snapshot — verified 2026-12-09
 
@@ -25,14 +27,14 @@ The Worker maintains separate D1 bindings:
 
 The Worker Native conversation runtime accepts private-chat updates. Group/supergroup/channel conversation and group moderation are not part of this Native runtime. Some group metadata commands are limited read operations and do not imply a group bot runtime.
 
-The local Python runtime is a separate execution mode with its own transport, local session state, configuration and __PRESERVE_KHERADVARCLIENT__ integrations:
+The local Python runtime is a separate execution mode with its own transport, local session state, configuration and KHERADVAR client adapter integrations:
 - `local_polling` uses Telegram long polling for local development/operation.
 - `cloudflare_bridge` is a signed, allowlisted queue adapter for the local consumer to pull permitted jobs. It is not another Telegram webhook or a second poller.
 - Do not start local `getUpdates` polling with the production bot token while the production Cloudflare Worker owns the webhook.
 
 ## Native Worker to KHERADVAR boundary
 
-The production Native Worker does not hold a KHERADVAR pairing credential and does not connect directly to the owner's loopback KHERADVAR. Its signed, encrypted D1 bridge can forward an allowlisted set of owner commands to the optional local Python DANIK consumer. That consumer uses the existing __PRESERVE_KHERADVARCLIENT__, OS credential store, owner pairing and KHERADVAR-granted scopes when `TELEGRAM_TRANSPORT=cloudflare_bridge` and `HUB_INTEGRATION_ENABLED=true` are configured. The local consumer and KHERADVAR must be running on the owner-controlled host. This path does not proxy ordinary Native Worker conversation text to KHERADVAR.
+The production Native Worker does not hold a KHERADVAR pairing credential and does not connect directly to the owner's loopback KHERADVAR. Its signed, encrypted D1 bridge can forward an allowlisted set of owner commands to the optional local Python DANIK consumer. That consumer uses the existing KHERADVAR client adapter, OS credential store, owner pairing and KHERADVAR-granted scopes when `TELEGRAM_TRANSPORT=cloudflare_bridge` and `HUB_INTEGRATION_ENABLED=true` are configured. The local consumer and KHERADVAR must be running on the owner-controlled host. This path does not proxy ordinary Native Worker conversation text to KHERADVAR.
 
 The Native Worker's `/task`, `/tasks`, `/memory`, `/memories`, and reminder flows, including Mini App records, remain DANIK-local in `NATIVE_DB`. They are not synchronized to KHERADVAR. KHERADVAR-backed tasks and private memory are separate records and remain accessible only through paired, scoped KHERADVAR commands. Do not merge these stores or display one as the other.
 
