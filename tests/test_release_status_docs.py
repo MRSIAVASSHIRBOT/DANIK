@@ -9,7 +9,7 @@ def test_readme_marks_previous_production_readback_as_historical():
     assert "Worker version 82 was receiving 100% of traffic" in readme
     assert "The repository has changed since that checkpoint." in readme
     assert "historical release evidence, not proof that the current main commit is deployed" in readme
-    assert "Do not assume the current webhook, Mini App menu button, Business account, Hub pairing or bridge consumer is live without a fresh read-back." in readme
+    assert "Do not assume the current webhook, Mini App menu button, Business account, KHERADVAR pairing or bridge consumer is live without a fresh read-back." in readme
     assert "A green GitHub Actions run does not prove an end-to-end Telegram round trip." in readme
 
 

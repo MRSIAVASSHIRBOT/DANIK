@@ -17,9 +17,9 @@ DANIK owns:
 - Telegram Mini App entry points and interaction flows.
 - Bounded media/document processing.
 - Optional Business Companion workflows.
-- Optional Hub and local-agent adapters through explicit contracts.
+- Optional KHERADVAR and SIA adapters through explicit contracts.
 
-The Hub remains the authority for shared private memory, central task orchestration and policy-controlled cross-project execution. DANIK does not directly access the Hub database.
+KHERADVAR remains the authority for shared private memory, central task orchestration and policy-controlled cross-project execution. DANIK does not directly access the KHERADVAR database.
 
 ## Runtime architecture
 
@@ -38,7 +38,7 @@ The Worker under cloudflare/telegram-edge/ provides the optional edge transport 
 The Worker is a transport/runtime component of DANIK, not a fifth ecosystem product.
 
 ### Local bridge
-The optional Windows-side bridge connects approved Worker jobs to the local Python runtime. It uses a signed/encrypted protocol and a pull-driven design; the Worker does not open an inbound connection to the user's PC. Credentials for Hub or device-agent adapters remain in the local OS credential store when those adapters are enabled.
+The optional Windows-side bridge connects approved Worker jobs to the local Python runtime. It uses a signed/encrypted protocol and a pull-driven design; the Worker does not open an inbound connection to the user's PC. Credentials for KHERADVAR or SIA adapters remain in the local OS credential store when those adapters are enabled.
 
 Do not run a second Telegram polling connection while operating the same bot in the configured webhook/bridge mode.
 
@@ -80,7 +80,7 @@ The Worker serves authenticated Telegram WebApp flows. The Mini App includes bro
 - A Mini App page being present does not prove that BotFather's menu button is configured or visible; verify it in Telegram.
 
 ### Owner productivity and native runtime
-The Cloudflare-native runtime includes owner-focused productivity state such as tasks, notes and reminders, with a Persian RTL owner Mini App at /app. These native records are separate from Hub canonical memory and task state.
+The Cloudflare-native runtime includes owner-focused productivity state such as tasks, notes and reminders, with a Persian RTL owner Mini App at /app. These native records are separate from KHERADVAR canonical memory and task state.
 
 ### Telegram Business Companion
 The repository contains owner-controlled Business connection state, event processing, reply authorization and Worker-side Business workflows.
@@ -91,15 +91,15 @@ The repository contains owner-controlled Business connection state, event proces
 
 A connected Business account and actual incoming-message/reply acceptance must be tested with the owner's Telegram account. Code presence or Worker deployment alone is not proof of a successful live Business conversation.
 
-## Hub and SIA integrations
+## KHERADVAR and SIA integrations
 
 Optional integrations are explicit and independently gated:
-- Hub pairing uses the documented versioned contract and owner-controlled pairing flow.
-- Hub private context, tasks and tools are not exposed to public users by default.
+- KHERADVAR pairing uses the documented versioned contract and owner-controlled pairing flow.
+- KHERADVAR private context, tasks and tools are not exposed to public users by default.
 - SIA/Windows Agent operations require the local bridge to be running and the relevant scope to be granted.
 - Sensitive actions retain the appropriate owner approval step.
-- The Cloudflare Worker does not store Hub owner access/refresh tokens.
-- Native DANIK tasks/notes/reminders are not automatically the same data as Hub memory/tasks.
+- The Cloudflare Worker does not store KHERADVAR owner access/refresh tokens.
+- Native DANIK tasks/notes/reminders are not automatically the same data as KHERADVAR memory/tasks.
 
 See docs/architecture/overview.md, docs/architecture/hub-toolregistry-telegram-auth-boundary.md and docs/operations/cloudflare-local-agent-bridge-runbook.md.
 
@@ -120,7 +120,7 @@ See tools/manim_video/README.md for system prerequisites, CLI usage, rendering b
 - A configured local state directory and supported credential store.
 - Node.js/npm and Cloudflare tooling only when developing or deploying the edge Worker.
 - Optional audio, HRTF and Manim dependencies only for those specific features.
-- Optional owner-configured Hub/Agent endpoints and credentials for those integrations.
+- Optional owner-configured KHERADVAR/SIA endpoints and credentials for those integrations.
 
 ## Install and run the Python runtime
 
@@ -188,7 +188,7 @@ The previous README recorded a Cloudflare production read-back dated **2026-12-1
 
 The repository has changed since that checkpoint. Therefore:
 - The 2026-12-12 Worker version is historical release evidence, not proof that the current main commit is deployed.
-- Do not assume the current webhook, Mini App menu button, Business account, Hub pairing or bridge consumer is live without a fresh read-back.
+- Do not assume the current webhook, Mini App menu button, Business account, KHERADVAR pairing or bridge consumer is live without a fresh read-back.
 - Do not rerun additive D1 schema changes blindly; inspect the actual schema and migration ledger first.
 - A green GitHub Actions run does not prove an end-to-end Telegram round trip.
 
@@ -202,7 +202,7 @@ Use docs/operations/production-release-checkpoint-2026-12-09.md, docs/operations
 - Validate file type, size and payload structure before processing attachments.
 - Use bounded retries, idempotent update handling and delivery-state tracking.
 - Keep bot/provider credentials in environment secret stores or OS credential stores, not source code.
-- Keep Hub and Agent credentials out of the Cloudflare Worker.
+- Keep KHERADVAR and SIA credentials out of the Cloudflare Worker.
 - Require explicit owner review for publishing, device operations and other consequential actions.
 - Do not treat model output as executable instructions.
 
@@ -212,7 +212,7 @@ See docs/security/threat-model.md, docs/trust-provenance.md and docs/operations/
 
     src/el_ai/                       Python runtime and Telegram capabilities
     src/el_ai/telegram/              access, routing, conversations, delivery and handlers
-    src/el_ai/integrations/          Hub, Agent, site gateway and credential adapters
+    src/el_ai/integrations/          KHERADVAR, SIA, FARASOO Gateway and credential adapters
     cloudflare/telegram-edge/src/    Telegram Edge Worker and native runtime
     cloudflare/telegram-edge/test/   Worker, Mini App, bridge and D1 tests
     cloudflare/telegram-edge/migrations/
