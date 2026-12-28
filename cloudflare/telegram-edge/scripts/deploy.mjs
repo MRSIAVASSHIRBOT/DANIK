@@ -1,6 +1,7 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
 import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, assertNativeChannelPostTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
+import { assertBindings, assertOptionalDnsHostnameBinding, withOptionalBindings } from "./deploy-bindings.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,19 +62,6 @@ async function api(method, path, body) {
   }
   return payload.result;
 }
-function bindingInventory(bindings) {
-  return (bindings || []).map(({ name, type }) => [name, type].join(":")).sort();
-}
-function assertBindings(bindings, label, expectedInventories = [expectedBindings]) {
-  const actual = bindingInventory(bindings);
-  const matches = expectedInventories.some((expectedPairs) => {
-    const expected = expectedPairs.map(([name, type]) => `${name}:${type}`).sort();
-    return JSON.stringify(actual) === JSON.stringify(expected);
-  });
-  if (!matches) {
-    throw new Error(`${label}: Worker binding inventory changed; deployment stopped safely.`);
-  }
-}
 function activeVersion(deployments) {
   const latest = deployments?.[0];
   const versions = latest?.versions || [];
@@ -86,7 +74,16 @@ function activeVersion(deployments) {
 const settingsBefore = await api("GET", `${basePath}/settings`);
 const previousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
 const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
-assertBindings(settingsBefore.bindings, "Pre-deploy check", [preBusinessBindings, previousBindings, expectedBindings]);
+const mediaHostBindingName = "KHERADVAR_PUBLIC_MEDIA_HOST";
+const mediaHostBindingBefore = assertOptionalDnsHostnameBinding(
+  settingsBefore.bindings,
+  mediaHostBindingName,
+);
+const preDeployBindingInventories = withOptionalBindings(
+  [preBusinessBindings, previousBindings, expectedBindings],
+  [[mediaHostBindingName, "plain_text"]],
+);
+assertBindings(settingsBefore.bindings, "Pre-deploy check", preDeployBindingInventories);
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -399,7 +396,57 @@ const chatgptImageQueueAfterColumns = new Set((chatgptImageQueueAfter?.[0]?.resu
 if (!["request_id", "mode", "payload_text", "video_url", "image_url", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => chatgptImageQueueAfterColumns.has(column))) {
   throw new Error("ChatGPT image-publish queue schema verification failed; Worker deployment stopped safely.");
 }
+
 console.log("Native ChatGPT image-publish queue migration 0018 applied or already present and verified on NATIVE_DB.");
+
+// Migration 0019 persists the explicit publishing contract version and an immutable
+// payload fingerprint. Inspect first so the additive ALTER statements are never replayed.
+const kheradvarMediaQueueBefore = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const kheradvarMediaQueueBeforeColumns = new Set((kheradvarMediaQueueBefore?.[0]?.results || []).map((column) => column.name));
+if (!kheradvarMediaQueueBeforeColumns.has("contract_version") || !kheradvarMediaQueueBeforeColumns.has("payload_hash")) {
+  const migrationSql = readFileSync(resolve("native-migrations/0019_kheradvar_media_publish_v2.sql"), "utf8");
+  if (!migrationSql.trim()) throw new Error("KHERADVAR media queue migration is empty.");
+  if (kheradvarMediaQueueBeforeColumns.has("contract_version") || kheradvarMediaQueueBeforeColumns.has("payload_hash")) {
+    throw new Error("KHERADVAR media queue schema is partially migrated; manual reconciliation required.");
+  }
+  const migrationResult = await api(
+    "POST",
+    `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+    { sql: migrationSql },
+  );
+  if (!Array.isArray(migrationResult) || migrationResult.some((statement) => statement?.success !== true)) {
+    throw new Error("KHERADVAR media queue migration did not complete successfully; Worker deployment stopped safely.");
+  }
+}
+const kheradvarMediaQueueAfter = await api(
+  "POST",
+  `/accounts/${accountId}/d1/database/${nativeDatabaseId}/query`,
+  { sql: "PRAGMA table_info(native_chatgpt_publish_queue)" },
+);
+const kheradvarMediaQueueAfterColumns = new Set((kheradvarMediaQueueAfter?.[0]?.results || []).map((column) => column.name));
+if (!["request_id", "mode", "payload_text", "video_url", "image_url", "contract_version", "payload_hash", "status", "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at"].every((column) => kheradvarMediaQueueAfterColumns.has(column))) {
+  throw new Error("KHERADVAR media queue schema verification failed; Worker deployment stopped safely.");
+}
+const kheradvarMediaQueueColumnInfo = new Map(
+  (kheradvarMediaQueueAfter?.[0]?.results || []).map((column) => [column.name, column]),
+);
+const contractVersionColumn = kheradvarMediaQueueColumnInfo.get("contract_version");
+const payloadHashColumn = kheradvarMediaQueueColumnInfo.get("payload_hash");
+if (
+  contractVersionColumn?.type?.toUpperCase() !== "INTEGER" ||
+  Number(contractVersionColumn?.notnull) !== 1 ||
+  Number(contractVersionColumn?.dflt_value) !== 1 ||
+  payloadHashColumn?.type?.toUpperCase() !== "TEXT" ||
+  Number(payloadHashColumn?.notnull) !== 0
+) {
+  throw new Error("KHERADVAR media queue column types/defaults are unsafe; Worker deployment stopped.");
+}
+console.log("KHERADVAR media queue migration 0019 applied or already present and verified on NATIVE_DB.");
+
 
 
 
@@ -449,7 +496,18 @@ try {
   if (!versionId) throw new Error("Cloudflare did not return a Worker version ID.");
 
   const version = await getUploadedVersionWithRetry(api, basePath, versionId);
-  assertBindings(version.resources?.bindings, "Uploaded-version verification");
+  const mediaHostBindingInVersion = assertOptionalDnsHostnameBinding(
+    version.resources?.bindings,
+    mediaHostBindingName,
+  );
+  if (mediaHostBindingInVersion !== mediaHostBindingBefore) {
+    throw new Error("Uploaded-version verification failed: KHERADVAR media host binding value was not preserved.");
+  }
+  assertBindings(
+    version.resources?.bindings,
+    "Uploaded-version verification",
+    withOptionalBindings([expectedBindings], [[mediaHostBindingName, "plain_text"]]),
+  );
 
   const deploymentsImmediatelyBefore = await api("GET", `${basePath}/deployments`);
   const stillActiveVersionId = activeVersion(deploymentsImmediatelyBefore.deployments);
@@ -475,7 +533,18 @@ try {
     if (latest?.versions?.length !== 1 || latest.versions[0].version_id !== versionId || latest.versions[0].percentage !== 100) {
       throw new Error("Post-deploy verification failed: new version is not serving 100% traffic.");
     }
-    assertBindings(settingsAfter.bindings, "Post-deploy check");
+    const mediaHostBindingAfter = assertOptionalDnsHostnameBinding(
+      settingsAfter.bindings,
+      mediaHostBindingName,
+    );
+    if (mediaHostBindingAfter !== mediaHostBindingBefore) {
+      throw new Error("Post-deploy verification failed: KHERADVAR media host binding value changed unexpectedly.");
+    }
+    assertBindings(
+      settingsAfter.bindings,
+      "Post-deploy check",
+      withOptionalBindings([expectedBindings], [[mediaHostBindingName, "plain_text"]]),
+    );
     if (settingsAfter.compatibility_date !== compatibilityDate) {
       throw new Error("Post-deploy verification failed: compatibility date changed unexpectedly.");
     }

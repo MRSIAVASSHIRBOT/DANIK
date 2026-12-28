@@ -13,6 +13,8 @@ function row(mode, text, overrides = {}) {
     payload_text: text,
     video_url: null,
     image_url: null,
+    contract_version: 1,
+    payload_hash: null,
     status: "pending",
     result_code: null,
     telegram_message_id: null,
@@ -122,8 +124,83 @@ function environment(db) {
     NATIVE_DB: db,
     QUEUE_ENCRYPTION_KEY: "configured-for-existing-publisher",
     ALLOWED_TELEGRAM_USER_ID: "123456789",
+    KHERADVAR_PUBLIC_MEDIA_HOST: "media.example.com",
   };
 }
+
+
+
+function kheradvarMediaUrl(expires = NOW_SECONDS + 600, host = "media.example.com") {
+  return "https://" + host + "/public/media/123e4567-e89b-42d3-a456-426614174000?expires=" + expires + "&signature=" + "b".repeat(64);
+}
+
+test("v2 signed KHERADVAR image uses the versioned allowlist and preserves fingerprint after send", async () => {
+  const url = kheradvarMediaUrl();
+  const request = row("publish", "کپشن تصویر", {
+    image_url: url,
+    contract_version: 2,
+    payload_hash: "c".repeat(64),
+  });
+  const db = new QueueD1([request]);
+  const calls = [];
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishImage: async (_env, caption, sourceUrl, publishDeps) => {
+      calls.push({ caption, sourceUrl, accepted: publishDeps.isAllowedImageUrl(sourceUrl) });
+      return { status: "post_published", messageId: 812 };
+    },
+  });
+
+  assert.equal(result.processed, 1);
+  assert.deepEqual(calls, [{ caption: "کپشن تصویر", sourceUrl: url, accepted: true }]);
+  assert.equal(db.rows.get(request.request_id).status, "sent");
+  assert.equal(db.rows.get(request.request_id).image_url, null);
+  assert.equal(db.rows.get(request.request_id).payload_hash, "c".repeat(64));
+});
+
+test("v2 signed KHERADVAR video uses the versioned allowlist", async () => {
+  const url = kheradvarMediaUrl();
+  const request = row("publish", "کپشن ویدئو", {
+    video_url: url,
+    contract_version: 2,
+    payload_hash: "d".repeat(64),
+  });
+  const db = new QueueD1([request]);
+  const calls = [];
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishVideo: async (_env, caption, sourceUrl, publishDeps) => {
+      calls.push({ caption, sourceUrl, accepted: publishDeps.isAllowedVideoUrl(sourceUrl) });
+      return { status: "post_published", messageId: 813 };
+    },
+  });
+
+  assert.equal(result.processed, 1);
+  assert.deepEqual(calls, [{ caption: "کپشن ویدئو", sourceUrl: url, accepted: true }]);
+  assert.equal(db.rows.get(request.request_id).status, "sent");
+  assert.equal(db.rows.get(request.request_id).video_url, null);
+});
+
+test("v2 rows without a fingerprint or with a non-allowlisted media host fail closed", async () => {
+  const missingHash = row("publish", "کپشن", {
+    image_url: kheradvarMediaUrl(),
+    contract_version: 2,
+  });
+  const wrongHost = row("publish", "کپشن", {
+    request_id: "22345678-1234-4234-8234-123456789abc",
+    image_url: kheradvarMediaUrl(NOW_SECONDS + 600, "attacker.example.com"),
+    contract_version: 2,
+    payload_hash: "e".repeat(64),
+  });
+  const db = new QueueD1([missingHash, wrongHost]);
+  let publishCalls = 0;
+  const result = await processChatGPTPublishQueue(environment(db), NOW, {
+    publishImage: async () => { publishCalls++; return { status: "post_published", messageId: 814 }; },
+  });
+
+  assert.equal(result.processed, 2);
+  assert.equal(publishCalls, 0);
+  assert.equal(db.rows.get(missingHash.request_id).status, "failed");
+  assert.equal(db.rows.get(wrongHost.request_id).status, "failed");
+});
 
 test("dry-run request is consumed without calling Telegram publisher", async () => {
   const request = row("dry_run", "این یک تست خصوصی است.");

@@ -63,10 +63,35 @@ def test_native_runtime_migrations_create_isolated_encrypted_productivity_schema
             for row in database.execute("PRAGMA table_info(native_chatgpt_publish_queue)")
         }
         assert publish_queue_columns == {
-            "request_id", "mode", "payload_text", "video_url", "image_url", "status",
-            "result_code", "telegram_message_id", "expires_at", "created_at", "updated_at",
+            "request_id", "mode", "payload_text", "video_url", "image_url",
+            "contract_version", "payload_hash", "status", "result_code",
+            "telegram_message_id", "expires_at", "created_at", "updated_at",
         }
         assert "wrapped_key" not in publish_queue_columns
+
+        legacy_request_id = "123e4567-e89b-42d3-a456-426614174000"
+        database.execute(
+            "INSERT INTO native_chatgpt_publish_queue "
+            "(request_id, mode, payload_text, status, expires_at, created_at, updated_at) "
+            "VALUES (?, 'publish', 'legacy text', 'pending', 1000, 1, 1)",
+            (legacy_request_id,),
+        )
+        legacy_contract = database.execute(
+            "SELECT contract_version, payload_hash FROM native_chatgpt_publish_queue "
+            "WHERE request_id = ?",
+            (legacy_request_id,),
+        ).fetchone()
+        assert legacy_contract == (1, None)
+        with pytest.raises(sqlite3.IntegrityError):
+            database.execute(
+                "UPDATE native_chatgpt_publish_queue SET contract_version = 3 WHERE request_id = ?",
+                (legacy_request_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            database.execute(
+                "UPDATE native_chatgpt_publish_queue SET payload_hash = ? WHERE request_id = ?",
+                ("g" * 64, legacy_request_id),
+            )
 
         oauth_login_columns = {
             row[1]

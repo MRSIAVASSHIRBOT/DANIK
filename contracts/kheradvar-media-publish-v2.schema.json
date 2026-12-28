@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MRSIAVASSHIRBOT/DANIK/blob/main/contracts/kheradvar-media-publish-v2.schema.json",
+  "title": "KHERADVAR to DANIK Telegram media publish request v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "request_id", "text"],
+  "properties": {
+    "contract_version": { "const": 2 },
+    "request_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?![\\s\\S]*\\u0000)[\\s\\S]*\\S[\\s\\S]*$",
+      "description": "Runtime also enforces a 1,024 UTF-16 code-unit limit."
+    },
+    "image_url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "video_url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https://"
+    }
+  },
+  "oneOf": [
+    {
+      "required": ["image_url"],
+      "not": { "required": ["video_url"] }
+    },
+    {
+      "required": ["video_url"],
+      "not": { "required": ["image_url"] }
+    }
+  ]
+}

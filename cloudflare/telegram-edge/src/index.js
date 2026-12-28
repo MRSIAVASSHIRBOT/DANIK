@@ -1906,6 +1906,176 @@ async function handleKheradvarPublishQueue(request, env, url) {
   }
 }
 
+function configuredKheradvarMediaHost(env) {
+  const value = typeof env?.KHERADVAR_PUBLIC_MEDIA_HOST === "string"
+    ? env.KHERADVAR_PUBLIC_MEDIA_HOST.trim().toLowerCase()
+    : "";
+  if (
+    !value ||
+    value.length > 253 ||
+    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)
+  ) return null;
+  return value;
+}
+
+function isAllowedKheradvarSignedMediaUrl(value, env, mediaKind, nowSeconds = Math.floor(Date.now() / 1000)) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
+  const expectedHost = configuredKheradvarMediaHost(env);
+  if (!expectedHost) return false;
+  try {
+    const url = new URL(value);
+    const pathMatch = /^\/public\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url.pathname);
+    const entries = Array.from(url.searchParams.entries());
+    const expiresValues = url.searchParams.getAll("expires");
+    const signatureValues = url.searchParams.getAll("signature");
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== expectedHost ||
+      url.port !== "" ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.href !== value ||
+      !/^\?expires=[0-9]+&signature=[0-9a-f]{64}$/.test(url.search) ||
+      !pathMatch ||
+      pathMatch[1] !== pathMatch[1].toLowerCase() ||
+      entries.length !== 2 ||
+      expiresValues.length !== 1 ||
+      signatureValues.length !== 1 ||
+      !entries.some(([key]) => key === "expires") ||
+      !entries.some(([key]) => key === "signature") ||
+      !/^[0-9]+$/.test(expiresValues[0]) ||
+      !/^[0-9a-f]{64}$/.test(signatureValues[0])
+    ) return false;
+    const expires = Number(expiresValues[0]);
+    if (
+      !Number.isSafeInteger(expires) ||
+      String(expires) !== expiresValues[0] ||
+      expires <= nowSeconds ||
+      expires > nowSeconds + 900
+    ) return false;
+    if (mediaKind === "image") return true;
+    if (mediaKind === "video") return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function handleKheradvarMediaPublishQueue(request, env, url) {
+  if (typeof env.KHERADVAR_PUBLISH_SECRET !== "string" || env.KHERADVAR_PUBLISH_SECRET.length < 32) {
+    return json({ error: "publisher_not_configured" }, 503);
+  }
+  const suppliedKey = request.headers.get("X-KHERADVAR-PUBLISH-KEY") || "";
+  if (!constantTimeEqual(suppliedKey, env.KHERADVAR_PUBLISH_SECRET)) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  if (!env.NATIVE_DB || typeof env.NATIVE_DB.prepare !== "function") {
+    return json({ error: "storage_unavailable" }, 503);
+  }
+
+  const statusMatch = /^\/external\/kheradvar\/media-publish-queue\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+  if (request.method === "GET" && statusMatch) {
+    try {
+      const row = await env.NATIVE_DB.prepare(
+        "SELECT request_id, contract_version, status, result_code, telegram_message_id, expires_at, updated_at FROM native_chatgpt_publish_queue WHERE request_id = ?",
+      ).bind(statusMatch[1].toLowerCase()).first();
+      if (!row || Number(row.contract_version) !== 2) return json({ error: "request_not_found" }, 404);
+      return json({
+        ok: true,
+        contract_version: 2,
+        request_id: String(row.request_id),
+        status: String(row.status),
+        result_code: row.result_code == null ? null : String(row.result_code),
+        telegram_message_id: row.telegram_message_id == null ? null : Number(row.telegram_message_id),
+        expires_at: Number(row.expires_at),
+        updated_at: Number(row.updated_at),
+      });
+    } catch {
+      return json({ error: "status_unavailable" }, 503);
+    }
+  }
+
+  if (request.method !== "POST" || url.pathname !== "/external/kheradvar/media-publish-queue") {
+    return json({ error: "method_not_allowed" }, 405);
+  }
+  if (
+    !configuredKheradvarMediaHost(env) ||
+    typeof env.QUEUE_ENCRYPTION_KEY !== "string" ||
+    !Number.isSafeInteger(Number(env.ALLOWED_TELEGRAM_USER_ID)) ||
+    Number(env.ALLOWED_TELEGRAM_USER_ID) <= 0 ||
+    typeof env.FRASO_CHANNEL_ID !== "string" ||
+    !env.FRASO_CHANNEL_ID.trim()
+  ) {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+  try {
+    await queueKey(env);
+  } catch {
+    return json({ error: "publisher_not_ready" }, 503);
+  }
+
+  const parsed = await readBoundedJson(request);
+  if (!parsed.ok) return json({ error: "invalid_payload" }, parsed.status);
+  const value = parsed.value;
+  const allowedKeys = new Set(["contract_version", "request_id", "text", "image_url", "video_url"]);
+  const hasImage = Object.prototype.hasOwnProperty.call(value, "image_url");
+  const hasVideo = Object.prototype.hasOwnProperty.call(value, "video_url");
+  if (
+    Object.keys(value).some((key) => !allowedKeys.has(key)) ||
+    value.contract_version !== 2 ||
+    hasImage === hasVideo
+  ) {
+    return json({ error: "invalid_payload" }, 400);
+  }
+  const requestId = typeof value.request_id === "string" ? value.request_id.toLowerCase() : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)) {
+    return json({ error: "invalid_request_id" }, 400);
+  }
+  const text = value.text;
+  if (
+    typeof text !== "string" ||
+    !text.trim() ||
+    text.includes("\u0000") ||
+    text.length > 1024
+  ) {
+    return json({ error: "invalid_publish_payload" }, 400);
+  }
+  const mediaKind = hasImage ? "image" : "video";
+  const mediaUrl = hasImage ? value.image_url : value.video_url;
+  if (!isAllowedKheradvarSignedMediaUrl(mediaUrl, env, mediaKind)) {
+    return json({ error: "invalid_media_url" }, 400);
+  }
+
+  const payloadHash = await sha256Hex(JSON.stringify([2, "publish", text, mediaKind, mediaUrl]));
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expiresAt = nowSeconds + 15 * 60;
+  try {
+    const inserted = await env.NATIVE_DB.prepare(
+      "INSERT OR IGNORE INTO native_chatgpt_publish_queue (request_id, mode, payload_text, video_url, image_url, contract_version, payload_hash, status, expires_at, created_at, updated_at) VALUES (?, 'publish', ?, ?, ?, 2, ?, 'pending', ?, ?, ?)",
+    ).bind(requestId, text, hasVideo ? mediaUrl : null, hasImage ? mediaUrl : null, payloadHash, expiresAt, nowSeconds, nowSeconds).run();
+    const row = await env.NATIVE_DB.prepare(
+      "SELECT request_id, mode, payload_text, video_url, image_url, contract_version, payload_hash, status, result_code, telegram_message_id, expires_at, created_at, updated_at FROM native_chatgpt_publish_queue WHERE request_id = ?",
+    ).bind(requestId).first();
+    if (!row) return json({ error: "queue_write_unconfirmed" }, 503);
+    if (Number(row.contract_version) !== 2 || row.payload_hash !== payloadHash) {
+      return json({ error: "idempotency_key_reused_with_different_payload" }, 409);
+    }
+    const created = Number(inserted?.meta?.changes || 0) === 1;
+    return json({
+      ok: true,
+      contract_version: 2,
+      request_id: requestId,
+      status: String(row.status),
+      duplicate: !created,
+      expires_at: Number(row.expires_at),
+      telegram_message_id: row.telegram_message_id == null ? null : Number(row.telegram_message_id),
+    }, created ? 202 : 200);
+  } catch {
+    return json({ error: "queue_write_unavailable" }, 503);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1933,6 +2103,9 @@ export default {
       } catch {
         return json({ error: "audio_output_unavailable" }, 502);
       }
+    }
+    if (url.pathname === "/external/kheradvar/media-publish-queue" || url.pathname.startsWith("/external/kheradvar/media-publish-queue/")) {
+      return await handleKheradvarMediaPublishQueue(request, env, url);
     }
     if (url.pathname === "/external/kheradvar/publish-queue" || url.pathname.startsWith("/external/kheradvar/publish-queue/")) {
       return await handleKheradvarPublishQueue(request, env, url);
