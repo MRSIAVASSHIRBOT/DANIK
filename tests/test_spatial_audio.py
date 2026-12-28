@@ -291,3 +291,38 @@ def test_optional_rust_backend_matches_numpy_edge_cases(
     assert np.isfinite(actual).all()
     assert float(np.max(np.abs(actual))) <= 0.98001
     np.testing.assert_allclose(actual, expected, rtol=2e-5, atol=2e-6)
+
+
+@pytest.mark.parametrize("sample_rate", [16_000, 44_100])
+@pytest.mark.parametrize("channels", [1, 2])
+def test_optional_rust_backend_preserves_wav_decode_render_encode_path(
+    monkeypatch, sample_rate, channels
+):
+    """Compare the complete WAV -> PCM stereo WAV path with both backends."""
+    pytest.importorskip("el_ai_rust_audio")
+    frame_count = sample_rate
+    time_axis = np.arange(frame_count, dtype=np.float32) / np.float32(sample_rate)
+    left = (0.25 * np.sin(2 * np.pi * 440 * time_axis)).astype(np.float32)
+    if channels == 1:
+        source_samples = left
+    else:
+        right = (0.18 * np.sin(2 * np.pi * 660 * time_axis + 0.2)).astype(np.float32)
+        source_samples = np.column_stack((left, right)).astype(np.float32, copy=False)
+
+    source_buffer = BytesIO()
+    sf.write(source_buffer, source_samples, sample_rate, format="WAV", subtype="PCM_16")
+    source_payload = source_buffer.getvalue()
+    config = SpatialAudioConfig(rotation_seconds=2.0, wet=0.2)
+
+    monkeypatch.setenv("EL_AI_SPATIAL_AUDIO_BACKEND", "numpy")
+    numpy_payload = process_spatial_audio_bytes(source_payload, config)
+
+    monkeypatch.setenv("EL_AI_SPATIAL_AUDIO_BACKEND", "rust")
+    rust_payload = process_spatial_audio_bytes(source_payload, config)
+
+    numpy_output, numpy_rate = sf.read(BytesIO(numpy_payload), dtype="float32", always_2d=True)
+    rust_output, rust_rate = sf.read(BytesIO(rust_payload), dtype="float32", always_2d=True)
+    assert numpy_rate == rust_rate == sample_rate
+    assert numpy_output.shape == rust_output.shape == (frame_count, 2)
+    assert b"RIFF" == numpy_payload[:4] == rust_payload[:4]
+    np.testing.assert_allclose(rust_output, numpy_output, rtol=0, atol=1 / 32_768)
