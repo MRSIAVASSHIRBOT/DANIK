@@ -99,7 +99,7 @@ Optional integrations are explicit and independently gated:
 - SIA/Windows Agent operations require the local bridge to be running and the relevant scope to be granted.
 - Sensitive actions retain the appropriate owner approval step.
 - The Cloudflare Worker does not store KHERADVAR owner access/refresh tokens.
-- Native DANIK tasks/notes/reminders are not automatically the same data as Hub memory/tasks.
+- Native DANIK tasks/notes/reminders are not automatically the same data as KHERADVAR memory/tasks.
 
 See docs/architecture/overview.md, docs/architecture/hub-toolregistry-telegram-auth-boundary.md and docs/operations/cloudflare-local-agent-bridge-runbook.md.
 
@@ -212,7 +212,7 @@ See docs/security/threat-model.md, docs/trust-provenance.md and docs/operations/
 
     src/el_ai/                       Python runtime and Telegram capabilities
     src/el_ai/telegram/              access, routing, conversations, delivery and handlers
-    src/el_ai/integrations/          Hub, Agent, site gateway and credential adapters
+    src/el_ai/integrations/          KHERADVAR, SIA, FARASOO Gateway and credential adapters
     cloudflare/telegram-edge/src/    Telegram Edge Worker and native runtime
     cloudflare/telegram-edge/test/   Worker, Mini App, bridge and D1 tests
     cloudflare/telegram-edge/migrations/
