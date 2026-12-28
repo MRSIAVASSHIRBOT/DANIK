@@ -190,7 +190,7 @@ The repository has changed since that checkpoint. Therefore:
 - The 2026-12-12 Worker version is historical release evidence, not proof that the current main commit is deployed.
 - Do not assume the current webhook, Mini App menu button, Business account, KHERADVAR pairing or bridge consumer is live without a fresh read-back.
 - Do not rerun additive D1 schema changes blindly; inspect the actual schema and migration ledger first.
-- A green __PRESERVE_GITKHERADVAR__ Actions run does not prove an end-to-end Telegram round trip.
+- A green GitHub Actions run does not prove an end-to-end Telegram round trip.
 
 Use docs/operations/production-release-checkpoint-2026-12-09.md, docs/operations/runbook.md and cloudflare/telegram-edge/README.md as dated operational references. Refresh them after a verified deployment.
 
