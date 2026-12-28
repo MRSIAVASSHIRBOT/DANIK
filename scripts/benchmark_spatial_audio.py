@@ -77,13 +77,15 @@ def _memory_profile_worker(
     sample_rate: int,
     channels: int,
 ) -> None:
-    """Profile one warmed render in a fresh child process; parent samples RSS."""
+    """Warm one render, then profile a steady-state render in a fresh child process."""
     try:
         if backend == "rust":
             # Load the extension before the RSS baseline so the delta measures render work.
             import el_ai_rust_audio  # noqa: F401
 
         samples = make_synthetic_samples(frame_count, sample_rate, channels)
+        warmup_output = run_backend(backend, samples, sample_rate)
+        del warmup_output
         gc.collect()
         process = psutil.Process()
         baseline = int(process.memory_info().rss)
