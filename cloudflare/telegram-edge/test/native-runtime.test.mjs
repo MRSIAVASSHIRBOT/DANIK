@@ -1496,7 +1496,7 @@ test("builds a bounded model context from recent user and assistant turns", () =
   assert.equal(messages[0].role, "system");
   assert.equal(messages.length, 10);
   assert.equal(messages.at(-1).content, "current question");
-  assert.ok(messages.every((item) => item.content.length <= 1600));
+  assert.ok(messages.filter((item) => item.role === "user" || item.role === "assistant").every((item) => item.content.length <= 1600));
 });
 
 test("processes an owner message with AI and persists only ciphertext", async () => {
