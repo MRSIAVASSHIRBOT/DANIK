@@ -10,7 +10,7 @@ import {
 import { handleAudioTranscriptionCallback } from "../src/index.js";
 import worker from "../src/index.js";
 
-test("Whisper receives bounded audio bytes through the configured Workers AI model", async () => {
+test("Persian Whisper large-v3-turbo receives a language hint and bounded base64 audio", async () => {
   const bytes = new Uint8Array([1, 2, 3, 4]);
   let called = null;
   const text = await transcribeAudioBuffer({
@@ -23,7 +23,12 @@ test("Whisper receives bounded audio bytes through the configured Workers AI mod
   }, bytes);
   assert.equal(text, "سلام\nدنیا");
   assert.equal(called.model, WHISPER_MODEL);
-  assert.deepEqual(called.payload.audio, [1, 2, 3, 4]);
+  assert.equal(called.model, "@cf/openai/whisper-large-v3-turbo");
+  assert.equal(called.payload.audio, "AQIDBA==");
+  assert.equal(called.payload.task, "transcribe");
+  assert.equal(called.payload.language, "fa");
+  assert.match(called.payload.initial_prompt, /فارسی/);
+  assert.equal(called.payload.beam_size, 5);
 });
 
 test("Whisper rejects missing, empty, and oversized audio safely", async () => {
