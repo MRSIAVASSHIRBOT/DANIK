@@ -31,8 +31,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--duration-seconds", type=float, default=10.0)
     parser.add_argument("--sample-rate", type=int, default=48_000)
     parser.add_argument("--channels", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--warmups", type=int, default=2)
-    parser.add_argument("--iterations", type=int, default=7)
+    parser.add_argument("--warmups", type=int, default=10)
+    parser.add_argument("--iterations", type=int, default=30)
     args = parser.parse_args()
     if not 0.1 <= args.duration_seconds <= 90:
         parser.error("--duration-seconds must be between 0.1 and 90")
