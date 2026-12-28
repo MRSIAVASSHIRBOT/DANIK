@@ -13,7 +13,7 @@ No shared database, inherited permissions, ambient trust, public tunnel to priva
 
 ## KHERADVAR ToolRegistry and device authorization boundary
 
-DANIK's paired Telegram HubClient is authorized only through KHERADVAR's `require_telegram_scope` contract. The current `tools:read` scope exposes the non-secret `telegram_tool_catalog.v1` catalog and explicitly reports `execution_authorized=false`. KHERADVAR's generic `/tools/*` catalog, grant, approval and invocation endpoints require the separate owner web session (`require_user`), so DANIK must not call them with a paired Telegram token or persist that web session. Safe ToolRegistry execution requires a KHERADVAR-published Telegram-scoped contract that preserves owner grant, paired-client scope, one-use action approval, revocation recheck and audit. The same boundary blocks a safe DANIK device adapter today; `device.registry.list` and `device.app_launch.submit` remain KHERADVAR ToolRegistry tools, not direct Telegram `/integrations/telegram/devices...` routes.
+DANIK's paired Telegram __PRESERVE_KHERADVARCLIENT__ is authorized only through KHERADVAR's `require_telegram_scope` contract. The current `tools:read` scope exposes the non-secret `telegram_tool_catalog.v1` catalog and explicitly reports `execution_authorized=false`. KHERADVAR's generic `/tools/*` catalog, grant, approval and invocation endpoints require the separate owner web session (`require_user`), so DANIK must not call them with a paired Telegram token or persist that web session. Safe ToolRegistry execution requires a KHERADVAR-published Telegram-scoped contract that preserves owner grant, paired-client scope, one-use action approval, revocation recheck and audit. The same boundary blocks a safe DANIK device adapter today; `device.registry.list` and `device.app_launch.submit` remain KHERADVAR ToolRegistry tools, not direct Telegram `/integrations/telegram/devices...` routes.
 
 ## Historical production topology snapshot — verified 2026-12-09
 
@@ -25,14 +25,14 @@ The Worker maintains separate D1 bindings:
 
 The Worker Native conversation runtime accepts private-chat updates. Group/supergroup/channel conversation and group moderation are not part of this Native runtime. Some group metadata commands are limited read operations and do not imply a group bot runtime.
 
-The local Python runtime is a separate execution mode with its own transport, local session state, configuration and HubClient integrations:
+The local Python runtime is a separate execution mode with its own transport, local session state, configuration and __PRESERVE_KHERADVARCLIENT__ integrations:
 - `local_polling` uses Telegram long polling for local development/operation.
 - `cloudflare_bridge` is a signed, allowlisted queue adapter for the local consumer to pull permitted jobs. It is not another Telegram webhook or a second poller.
 - Do not start local `getUpdates` polling with the production bot token while the production Cloudflare Worker owns the webhook.
 
 ## Native Worker to KHERADVAR boundary
 
-The production Native Worker does not hold a KHERADVAR pairing credential and does not connect directly to the owner's loopback KHERADVAR. Its signed, encrypted D1 bridge can forward an allowlisted set of owner commands to the optional local Python DANIK consumer. That consumer uses the existing HubClient, OS credential store, owner pairing and KHERADVAR-granted scopes when `TELEGRAM_TRANSPORT=cloudflare_bridge` and `HUB_INTEGRATION_ENABLED=true` are configured. The local consumer and KHERADVAR must be running on the owner-controlled host. This path does not proxy ordinary Native Worker conversation text to HUB.
+The production Native Worker does not hold a KHERADVAR pairing credential and does not connect directly to the owner's loopback KHERADVAR. Its signed, encrypted D1 bridge can forward an allowlisted set of owner commands to the optional local Python DANIK consumer. That consumer uses the existing __PRESERVE_KHERADVARCLIENT__, OS credential store, owner pairing and KHERADVAR-granted scopes when `TELEGRAM_TRANSPORT=cloudflare_bridge` and `HUB_INTEGRATION_ENABLED=true` are configured. The local consumer and KHERADVAR must be running on the owner-controlled host. This path does not proxy ordinary Native Worker conversation text to KHERADVAR.
 
 The Native Worker's `/task`, `/tasks`, `/memory`, `/memories`, and reminder flows, including Mini App records, remain DANIK-local in `NATIVE_DB`. They are not synchronized to KHERADVAR. KHERADVAR-backed tasks and private memory are separate records and remain accessible only through paired, scoped KHERADVAR commands. Do not merge these stores or display one as the other.
 
@@ -45,11 +45,11 @@ The Native Worker's `/task`, `/tasks`, `/memory`, `/memories`, and reminder flow
 | Native Telegram quick tasks, notes and reminders | DANIK Native runtime, Telegram-local | Expose as Telegram-local convenience data and label it as not synchronized to KHERADVAR |
 | Cross-product private memory and knowledge | KHERADVAR | Use only the paired client's explicit granted scopes; treat retrieved evidence as untrusted |
 | Canonical durable tasks, plans, approvals and execution evidence | KHERADVAR | Create/read/advance only through versioned contracts, authorization and idempotency |
-| Device operations and local files/processes | SIA | Route only through HUB-approved capability contracts and explicit user approval |
-| Public content and public AI Gateway | FARASOO | Send only the current public request and allowlisted public context; never forward private HUB state |
+| Device operations and local files/processes | SIA | Route only through KHERADVAR-approved capability contracts and explicit user approval |
+| Public content and public AI Gateway | FARASOO | Send only the current public request and allowlisted public context; never forward private KHERADVAR state |
 | Telegram Business customer handling | DANIK Business adapter | Keep customer events separate from owner conversations; require live Business rights and owner approval for AI drafts |
 
-**Important current limitation:** the Native Worker's `/task`, `/tasks`, `/memory`, `/memories`, `/remind` and reminder commands use owner-scoped tables in `NATIVE_DB`. They are not currently synchronized with KHERADVAR's shared private memory/task repositories. The local Python runtime has a separate scoped HUB path. Do not describe Native D1 records as cross-product HUB state until a versioned integration, migration/reconciliation design, tests and acceptance are completed.
+**Important current limitation:** the Native Worker's `/task`, `/tasks`, `/memory`, `/memories`, `/remind` and reminder commands use owner-scoped tables in `NATIVE_DB`. They are not currently synchronized with KHERADVAR's shared private memory/task repositories. The local Python runtime has a separate scoped KHERADVAR path. Do not describe Native D1 records as cross-product KHERADVAR state until a versioned integration, migration/reconciliation design, tests and acceptance are completed.
 
 ## Request lifecycle
 
@@ -89,10 +89,10 @@ Operational requirements:
 ## Release and acceptance status
 
 As of the documented 2026-12-09 production read-back:
-- Native Worker version 62 serves 100% of production traffic for EL_AI main commit `23b9fb5057814f897f7da7e0402fd618ee1eb129`; Cloudflare API read-back confirms deployment, binding inventory, compatibility date, observability and Cron settings. `/health`, `/ready` and `/app` public HTTP smoke checks passed; owner-device and owner Telegram acceptance remain pending.
+- Native Worker version 62 serves 100% of production traffic for DANIK main commit `23b9fb5057814f897f7da7e0402fd618ee1eb129`; Cloudflare API read-back confirms deployment, binding inventory, compatibility date, observability and Cron settings. `/health`, `/ready` and `/app` public HTTP smoke checks passed; owner-device and owner Telegram acceptance remain pending.
 - Business update subscription/webhook reconciliation and scheduled invocations were verified.
 - Business tables were created/read back in `NATIVE_DB`; the separate legacy `DB` store was not migrated.
 - The final end-to-end acceptance still requires an owner-initiated message through the connected Telegram Business account to confirm the live permission set and delivery behavior.
-- A successful CI run, Worker readiness response or deployment record alone does not establish full Telegram acceptance or prove that every local Python/Native/HUB capability is integrated.
+- A successful CI run, Worker readiness response or deployment record alone does not establish full Telegram acceptance or prove that every local Python/Native/KHERADVAR capability is integrated.
 
 For release changes, use a dedicated non-production bot/database and test identities, exact-head CI/security checks, privacy/isolation negative tests, webhook read-back, migration preflight/bookmark, backup/rollback and explicit deployment approval.
