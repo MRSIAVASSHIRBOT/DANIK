@@ -45,7 +45,9 @@ python scripts/benchmark_spatial_audio.py --duration-seconds 10 --warmups 10 --i
 
 The benchmark uses synthetic mono/stereo PCM only, checks output parity before
 timing, alternates backend order, and reports wall-clock and process CPU timings.
-It does not read user files, upload audio, or contact a network service.
+It also profiles peak RSS in isolated child processes after backend imports and
+input preparation; that memory pass runs separately from the timing loop. It does
+not read user files, upload audio, or contact a network service.
 
 ## Resource and behavior invariants
 
