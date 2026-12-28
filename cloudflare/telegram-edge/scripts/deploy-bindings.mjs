@@ -30,7 +30,7 @@ export function assertOptionalDnsHostnameBinding(bindings, name) {
     typeof value !== "string" ||
     value !== value.trim() ||
     value !== value.toLowerCase() ||
-    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(value)
+    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)
   ) {
     throw new Error(`${name} must be a canonical lowercase DNS hostname without a port or path.`);
   }
