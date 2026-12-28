@@ -34,7 +34,7 @@ DANIK owns Telegram updates, Telegram user/chat identity, command parsing, deliv
 
 ## Request correlation status
 
-The coordinated request-correlation implementation is merged into the default branches through [DANIK PR #31](https://github.com/MRSIAVASSHIRBOT/DANIK/pull/31) and [KHERADVAR PR #394](https://github.com/MRSIAVASSHIRBOT/KHERADVAR/pull/394). The canonical Hub v1 manifest marks `X-Request-ID` as standardized.
+The coordinated request-correlation implementation is merged into the default branches through [DANIK PR #31](https://github.com/MRSIAVASSHIRBOT/DANIK/pull/31) and [KHERADVAR PR #394](https://github.com/MRSIAVASSHIRBOT/KHERADVAR/pull/394). The canonical KHERADVAR v1 manifest marks `X-Request-ID` as standardized.
 
 - DANIK assigns a canonical lowercase UUIDv4 to each logical KHERADVAR operation and to each independent public Website Gateway request.
 - KHERADVAR validates canonical lowercase UUIDs (versions 1–8), replaces missing or invalid values with a server-generated UUIDv4, stores the canonical value in request state, and returns it in `X-Request-ID` on handled HTTP responses.
