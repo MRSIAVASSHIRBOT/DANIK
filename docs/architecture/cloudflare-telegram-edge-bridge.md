@@ -22,7 +22,7 @@ The deployed Worker script includes:
 - Queue table `telegram_jobs`, encrypted queued payloads using AES-GCM, and lease-token fencing for bridge claims/completion.
 - A bounded Telegram API timeout and safe error handling.
 
-Environment references in the script include Telegram token/webhook secrets, numeric owner allowlist, D1 binding, bridge shared secret, queue-encryption key and optional Hub client identifier. Names are listed here only as configuration categories; secret values must never be placed in repository files or chat.
+Environment references in the script include Telegram token/webhook secrets, numeric owner allowlist, D1 binding, bridge shared secret, queue-encryption key and optional KHERADVAR client identifier. Names are listed here only as configuration categories; secret values must never be placed in repository files or chat.
 
 ## Intended trust boundaries
 
@@ -32,7 +32,7 @@ FARASOO's public Gateway is not a substitute for the private KHERADVAR API. It m
 
 ## Integration gap / next engineering slice
 
-The Python repository's local long-polling runtime remains the default. The feature branch `feat/cloudflare-telegram-bridge-client` now adds a standalone signed Python bridge client for the deployed `/bridge/pull` and `/bridge/complete` contract, including HMAC request signing, response validation, lease-token handling, and sanitized HTTP failures. It is not yet wired into the application runtime; no worker loop, Hub command dispatch, hosted process, or end-to-end message delivery is claimed.
+The Python repository's local long-polling runtime remains the default. The feature branch `feat/cloudflare-telegram-bridge-client` now adds a standalone signed Python bridge client for the deployed `/bridge/pull` and `/bridge/complete` contract, including HMAC request signing, response validation, lease-token handling, and sanitized HTTP failures. It is not yet wired into the application runtime; no worker loop, KHERADVAR command dispatch, hosted process, or end-to-end message delivery is claimed.
 
 The next safe implementation slice is to add a bridge client/worker interface to the Python application that:
 
@@ -95,9 +95,9 @@ The merged mainline implementation adds an explicit runtime selector:
 - `TELEGRAM_TRANSPORT=local_polling` (default) keeps the existing Telegram Bot API long-polling runtime.
 - `TELEGRAM_TRANSPORT=cloudflare_bridge` starts only the signed Cloudflare bridge consumer. It does not instantiate the local Telegram Bot API client or call `getUpdates`, preventing two competing update consumers.
 - Bridge mode requires `TELEGRAM_BRIDGE_URL`, `TELEGRAM_BRIDGE_SHARED_SECRET` (at least 32 characters), a non-empty `TELEGRAM_OWNER_IDS` allowlist, and `HUB_INTEGRATION_ENABLED=true` with the normal Hub URL policy. The bot token is not required by the Python bridge consumer because Telegram ingress and reply delivery remain on the Worker.
-- The bridge handler accepts `{command: "pair", pairing_code: ...}` and bounded `{command: "dispatch", text: ...}` payloads for a fixed owner Hub command allowlist. Python independently validates the private owner identity, exact payload keys, bounded single-line text, and command allowlist before reusing `_owner_hub_command`. Background-notification commands and binary `/videorenderdownload` remain excluded until periodic notifications and file upload are implemented for bridge mode.
-- Bridge mode loads the durable local `task-plans.json` store and starts a stop-aware five-second dependency scheduler. It advances only plans explicitly started with `/taskplanrun`; dependent steps are submitted after all prerequisites succeed and use stable Hub idempotency keys. It does not create a Telegram task-watch store, so progress is inspected manually with `/taskplanstatus`; notification commands remain excluded.
-- The local Python process still needs a trusted OS keyring for Hub credential storage. If that keyring is unavailable, bridge mode exits rather than falling back to insecure credential storage.
+- The bridge handler accepts `{command: "pair", pairing_code: ...}` and bounded `{command: "dispatch", text: ...}` payloads for a fixed owner KHERADVAR command allowlist. Python independently validates the private owner identity, exact payload keys, bounded single-line text, and command allowlist before reusing `_owner_hub_command`. Background-notification commands and binary `/videorenderdownload` remain excluded until periodic notifications and file upload are implemented for bridge mode.
+- Bridge mode loads the durable local `task-plans.json` store and starts a stop-aware five-second dependency scheduler. It advances only plans explicitly started with `/taskplanrun`; dependent steps are submitted after all prerequisites succeed and use stable KHERADVAR idempotency keys. It does not create a Telegram task-watch store, so progress is inspected manually with `/taskplanstatus`; notification commands remain excluded.
+- The local Python process still needs a trusted OS keyring for KHERADVAR credential storage. If that keyring is unavailable, bridge mode exits rather than falling back to insecure credential storage.
 
 Example environment (values are placeholders; never commit secrets):
 
@@ -111,7 +111,7 @@ HUB_API_BASE_URL=https://<your-private-Hub-endpoint>
 HUB_ALLOW_REMOTE=true
 ```
 
-This is runtime code, not a hosted deployment. The Python consumer must run on a trusted machine with access to the Hub and its OS keyring. The runtime code was merged to main, but no Cloudflare Worker, webhook, secret, or production configuration was changed. End-to-end operation remains unverified until a consumer is started with the actual environment and a real owner command is round-tripped.
+This is runtime code, not a hosted deployment. The Python consumer must run on a trusted machine with access to KHERADVAR and its OS keyring. The runtime code was merged to main, but no Cloudflare Worker, webhook, secret, or production configuration was changed. End-to-end operation remains unverified until a consumer is started with the actual environment and a real owner command is round-tripped.
 
 
 ## Production observability checkpoint — 2026-11-22 UTC
@@ -145,8 +145,8 @@ The development sample sets a separate `mr-siavash-el-ai-edge-dev` URL, uses its
 
 ## KHERADVAR pairing status projection — 2026-12-11
 
-The Mini App connection view now separates Local Bridge transport liveness from the local DANIK installation's KHERADVAR pairing state. On each signed `/bridge/pull`, the local Python consumer sends a cached (30-second refresh interval) projection obtained from the KHERADVAR's authenticated `GET /integrations/telegram/status` endpoint. Only a fixed status enum, the allowlisted scope names, and a Unix check timestamp are transmitted. Cloudflare D1 stores this projection in `bridge_hub_status`; the access and refresh credentials remain in the EL_AI OS credential vault.
+The Mini App connection view now separates Local Bridge transport liveness from the local DANIK installation's KHERADVAR pairing state. On each signed `/bridge/pull`, the local Python consumer sends a cached (30-second refresh interval) projection obtained from the KHERADVAR's authenticated `GET /integrations/telegram/status` endpoint. Only a fixed status enum, the allowlisted scope names, and a Unix check timestamp are transmitted. Cloudflare D1 stores this projection in `bridge_hub_status`; the access and refresh credentials remain in the DANIK OS credential vault.
 
-The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every KHERADVAR API operation still performs KHERADVAR-side scope and owner checks. The Worker does not call the local Hub, open a tunnel, or receive Hub credentials.
+The Worker validates the exact metadata shape and scope allowlist, and the Mini App marks the projection stale after 90 seconds. This is display-only telemetry, not an authorization assertion: every KHERADVAR API operation still performs KHERADVAR-side scope and owner checks. The Worker does not call local KHERADVAR, open a tunnel, or receive Hub credentials.
 
-Production acceptance still requires the owner to run the local EL_AI Bridge consumer and verify the Mini App shows the expected KHERADVAR state. The Worker deployment alone cannot prove that the local machine is running or paired.
+Production acceptance still requires the owner to run the local DANIK Bridge consumer and verify the Mini App shows the expected KHERADVAR state. The Worker deployment alone cannot prove that the local machine is running or paired.
