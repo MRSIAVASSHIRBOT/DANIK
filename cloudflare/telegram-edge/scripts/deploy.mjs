@@ -75,7 +75,7 @@ const settingsBefore = await api("GET", `${basePath}/settings`);
 const previousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
 const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
 const mediaHostBindingName = "KHERADVAR_PUBLIC_MEDIA_HOST";
-const mediaHostBindingPresentBefore = assertOptionalDnsHostnameBinding(
+const mediaHostBindingBefore = assertOptionalDnsHostnameBinding(
   settingsBefore.bindings,
   mediaHostBindingName,
 );
@@ -496,12 +496,12 @@ try {
   if (!versionId) throw new Error("Cloudflare did not return a Worker version ID.");
 
   const version = await getUploadedVersionWithRetry(api, basePath, versionId);
-  const mediaHostBindingPresentInVersion = assertOptionalDnsHostnameBinding(
+  const mediaHostBindingInVersion = assertOptionalDnsHostnameBinding(
     version.resources?.bindings,
     mediaHostBindingName,
   );
-  if (mediaHostBindingPresentInVersion !== mediaHostBindingPresentBefore) {
-    throw new Error("Uploaded-version verification failed: KHERADVAR media host binding was not preserved.");
+  if (mediaHostBindingInVersion !== mediaHostBindingBefore) {
+    throw new Error("Uploaded-version verification failed: KHERADVAR media host binding value was not preserved.");
   }
   assertBindings(
     version.resources?.bindings,
@@ -533,12 +533,12 @@ try {
     if (latest?.versions?.length !== 1 || latest.versions[0].version_id !== versionId || latest.versions[0].percentage !== 100) {
       throw new Error("Post-deploy verification failed: new version is not serving 100% traffic.");
     }
-    const mediaHostBindingPresentAfter = assertOptionalDnsHostnameBinding(
+    const mediaHostBindingAfter = assertOptionalDnsHostnameBinding(
       settingsAfter.bindings,
       mediaHostBindingName,
     );
-    if (mediaHostBindingPresentAfter !== mediaHostBindingPresentBefore) {
-      throw new Error("Post-deploy verification failed: KHERADVAR media host binding changed unexpectedly.");
+    if (mediaHostBindingAfter !== mediaHostBindingBefore) {
+      throw new Error("Post-deploy verification failed: KHERADVAR media host binding value changed unexpectedly.");
     }
     assertBindings(
       settingsAfter.bindings,
