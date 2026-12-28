@@ -1,5 +1,5 @@
 use numpy::ndarray::Array2;
-use numpy::{IntoPyArray, PyArray2, PyReadonlyArray2};
+use numpy::{IntoPyArray, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::f64::consts::TAU;
@@ -78,16 +78,8 @@ fn render(
         base_left[index % BASE_RING_SIZE] = left_base as f32 as f64;
         base_right[index % BASE_RING_SIZE] = right_base as f32 as f64;
 
-        let mut left = delayed_sample(
-            &base_left,
-            index,
-            pan.max(0.0) * max_itd_samples,
-        );
-        let mut right = delayed_sample(
-            &base_right,
-            index,
-            (-pan).max(0.0) * max_itd_samples,
-        );
+        let mut left = delayed_sample(&base_left, index, pan.max(0.0) * max_itd_samples);
+        let mut right = delayed_sample(&base_right, index, (-pan).max(0.0) * max_itd_samples);
 
         let far_attenuation = 1.0 - 0.30 * magnitude;
         if pan > 0.0 {
@@ -180,17 +172,12 @@ fn render_spatial_audio<'py>(
         PyValueError::new_err("samples must be C-contiguous; use numpy.ascontiguousarray")
     })?;
     if input.iter().any(|sample| !sample.is_finite()) {
-        return Err(PyValueError::new_err("samples must contain only finite values"));
+        return Err(PyValueError::new_err(
+            "samples must contain only finite values",
+        ));
     }
 
-    let output = render(
-        input,
-        frames,
-        channels,
-        sample_rate,
-        rotation_seconds,
-        wet,
-    );
+    let output = render(input, frames, channels, sample_rate, rotation_seconds, wet);
     let array = Array2::from_shape_vec((frames, 2), output)
         .map_err(|_| PyValueError::new_err("could not construct stereo output"))?;
     Ok(array.into_pyarray(py))
