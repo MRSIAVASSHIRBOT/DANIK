@@ -21,7 +21,7 @@ export function assertBindings(bindings, label, expectedInventories) {
 
 export function assertOptionalDnsHostnameBinding(bindings, name) {
   const matches = (bindings || []).filter((binding) => binding?.name === name);
-  if (matches.length === 0) return false;
+  if (matches.length === 0) return null;
   if (matches.length !== 1 || matches[0].type !== "plain_text") {
     throw new Error(`${name} must be configured once as a plain_text Worker binding.`);
   }
@@ -34,5 +34,5 @@ export function assertOptionalDnsHostnameBinding(bindings, name) {
   ) {
     throw new Error(`${name} must be a canonical lowercase DNS hostname without a port or path.`);
   }
-  return true;
+  return value;
 }
