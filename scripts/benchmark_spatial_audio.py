@@ -61,11 +61,9 @@ def main() -> int:
     left = (0.18 * np.sin(2 * np.pi * 440 * time_axis)).astype(np.float32)
     if args.channels == 1:
         samples = left
-        rust_input = samples[:, np.newaxis]
     else:
         right = (0.15 * np.sin(2 * np.pi * 660 * time_axis + 0.3)).astype(np.float32)
         samples = np.column_stack((left, right)).astype(np.float32, copy=False)
-        rust_input = samples
 
     # Correctness is a hard precondition for performance comparison.
     numpy_output = run_backend("numpy", samples, args.sample_rate)
