@@ -1,3 +1,4 @@
+import { renderBusinessTextSticker, sendBusinessStickerBytes, MAX_BUSINESS_STICKER_TEXT_CHARS } from "./business_sticker.js";
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_REPLY_CHARS = 3500;
 const MAX_CONTEXT_MESSAGES = 8;
@@ -4483,108 +4484,39 @@ async function handleNativeBusinessOwnerReplyCommand(env, update, deps, nowMs) {
 
     const text = typeof target.text === "string" ? target.text.trim()
       : typeof target.caption === "string" ? target.caption.trim() : "";
-    const rendererConfig = typeof env.BUSINESS_TEXT_STICKER_RENDERER_URL === "string"
-      ? env.BUSINESS_TEXT_STICKER_RENDERER_URL.trim() : "";
-    const rendererToken = typeof env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN === "string"
-      ? env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN.trim() : "";
-    let rendererOrigin = "";
-    try {
-      const rendererUrl = new URL(rendererConfig);
-      if (
-        rendererUrl.protocol === "https:" &&
-        !rendererUrl.username &&
-        !rendererUrl.password &&
-        !rendererUrl.search &&
-        !rendererUrl.hash &&
-        rendererUrl.pathname === "/render"
-      ) {
-        rendererOrigin = rendererUrl.origin;
-      }
-    } catch { /* renderer remains disabled */ }
-    if (!text || text.length > 1800 || !rendererOrigin || rendererToken.length < 32) {
-      const errorText = !text
-        ? "روی پیام متنی یا کپشن‌دار Reply کن و /bizsticker را بفرست. پیام استیکر آماده هم مثل قبل دوباره ارسال می‌شود."
-        : text.length > 1800
-          ? "متن انتخاب‌شده بیش از ۱۸۰۰ نویسه است؛ یک پیام کوتاه‌تر را انتخاب کن."
-          : "سرویس رندر WEBP هنوز کامل پیکربندی نشده است؛ نشانی HTTPS و Secret یکسان ۳۲ نویسه‌ای را تنظیم کن.";
-      await callTelegramLookupApi(env, "sendMessage", { chat_id: ownerId, text: errorText }, deps);
-      return {
-        status: !text ? "business_sticker_source_missing"
-          : text.length > 1800 ? "business_sticker_text_too_long"
-            : "business_sticker_renderer_not_configured",
-      };
+    if (!text) {
+      await callTelegramLookupApi(env, "sendMessage", {
+        chat_id: ownerId,
+        text: "روی پیام متنی یا کپشن‌دار Reply کن و /bizsticker را بفرست. پیام استیکر آماده هم مثل قبل دوباره ارسال می‌شود.",
+      }, deps);
+      return { status: "business_sticker_source_missing" };
+    }
+    if (Array.from(text).length > MAX_BUSINESS_STICKER_TEXT_CHARS) {
+      await callTelegramLookupApi(env, "sendMessage", {
+        chat_id: ownerId,
+        text: "متن انتخاب‌شده بیش از ۱۰۰۰ نویسه است؛ یک پیام کوتاه‌تر را انتخاب کن.",
+      }, deps);
+      return { status: "business_sticker_text_too_long" };
     }
 
-    let stickerUrl = "";
     try {
-      if (typeof deps.renderTextSticker === "function") {
-        stickerUrl = await deps.renderTextSticker(env, text);
-      } else {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 20_000);
-        try {
-          const response = await fetch(rendererConfig, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "accept": "application/json",
-              "authorization": "Bearer " + rendererToken,
-            },
-            body: JSON.stringify({ text, format: "webp", width: 512, max_height: 512, language: "fa" }),
-            signal: controller.signal,
-          });
-          if (!response.ok) throw new Error("business_text_sticker_renderer_failed");
-          const contentType = response.headers.get("content-type") || "";
-          const contentLength = response.headers.get("content-length") || "";
-          if (!contentType.toLowerCase().includes("application/json") ||
-              (contentLength && (!/^\\d+$/.test(contentLength) || Number(contentLength) > 4096))) {
-            throw new Error("business_text_sticker_renderer_invalid_response");
-          }
-          const result = await response.json();
-          stickerUrl = typeof result?.sticker_url === "string" ? result.sticker_url : "";
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
+      const stickerBytes = await renderBusinessTextSticker(env, text, deps);
+      await sendBusinessStickerBytes(env, {
+        business_connection_id: connectionId,
+        chat_id: chatId,
+        reply_parameters: {
+          message_id: target.message_id,
+          allow_sending_without_reply: true,
+        },
+      }, stickerBytes, deps);
+      return { status: "business_text_sticker_sent" };
     } catch {
       await callTelegramLookupApi(env, "sendMessage", {
         chat_id: ownerId,
-        text: "سرویس ساخت استیکر فعلاً پاسخ نمی‌دهد؛ وضعیت سرویس رندر را بررسی کن و دوباره تلاش کن.",
+        text: "ساخت یا ارسال استیکر از طریق Cloudflare Images ناموفق بود؛ تنظیم Images binding و وضعیت سرویس را بررسی کن.",
       }, deps);
-      return { status: "business_sticker_renderer_failed" };
+      return { status: "business_sticker_render_or_upload_failed" };
     }
-
-    let stickerAsset;
-    try {
-      stickerAsset = new URL(stickerUrl);
-      if (
-        stickerAsset.protocol !== "https:" ||
-        stickerAsset.origin !== rendererOrigin ||
-        stickerAsset.username ||
-        stickerAsset.password ||
-        stickerAsset.search ||
-        stickerAsset.hash ||
-        !/^\/[a-f0-9]{32}\.webp$/.test(stickerAsset.pathname)
-      ) {
-        throw new Error("invalid_sticker_asset_url");
-      }
-    } catch {
-      await callTelegramLookupApi(env, "sendMessage", {
-        chat_id: ownerId,
-        text: "سرویس رندر خروجی معتبری نداد؛ فایل استیکر ارسال نشد.",
-      }, deps);
-      return { status: "business_sticker_renderer_invalid_result" };
-    }
-    await callTelegramLookupApi(env, "sendSticker", {
-      business_connection_id: connectionId,
-      chat_id: chatId,
-      sticker: stickerAsset.href,
-      reply_parameters: {
-        message_id: target.message_id,
-        allow_sending_without_reply: true,
-      },
-    }, deps);
-    return { status: "business_text_sticker_sent" };
   }
 
   if (parsed.command === "/bizsummarize") {
