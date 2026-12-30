@@ -19,7 +19,7 @@
 
 ## Text-to-sticker renderer setup
 
-Set the Worker variable `BUSINESS_TEXT_STICKER_RENDERER_URL` to an HTTPS endpoint owned/trusted by the operator. The endpoint accepts `POST` JSON `{ text, format: "webp", width: 512, max_height: 512, language: "fa" }` and returns JSON `{ sticker_url: "https://same-host/path/file.webp" }`. The Worker rejects non-HTTPS, cross-origin, credential-bearing and fragment URLs, and times out the render request after 10 seconds. The renderer must shape Persian/RTL text, produce a static WebP sticker file compliant with Telegram's sticker requirements, and host the result at the same origin. Without this endpoint, existing-sticker resend still works and text conversion responds with a setup notice.
+Set the Worker variable `BUSINESS_TEXT_STICKER_RENDERER_URL` to an HTTPS endpoint owned/trusted by the operator, and the Worker secret `BUSINESS_TEXT_STICKER_RENDERER_TOKEN` to a random secret of at least 32 characters. The Worker sends it as a Bearer token. Configure the renderer with the same secret. The endpoint accepts `POST` JSON `{ text, format: "webp", width: 512, max_height: 512, language: "fa" }` and returns JSON `{ sticker_url: "https://same-host/path/file.webp" }`. The Worker rejects non-HTTPS, cross-origin, credential-bearing and fragment URLs, and times out the render request after 10 seconds. The renderer must shape Persian/RTL text, produce a static WebP sticker file compliant with Telegram's sticker requirements, and host the result at the same origin. Without this endpoint, existing-sticker resend still works and text conversion responds with a setup notice.
 
 ## Owner command workflow
 
