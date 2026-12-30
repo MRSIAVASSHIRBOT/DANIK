@@ -32,3 +32,6 @@ jobs:
         run: ruff check --select E4,E7,E9,F .
       - name: Tests
         run: pytest
+      - name: Build sticker renderer image
+        if: matrix.python-version == '3.12'
+        run: docker build --pull -f deploy/sticker-renderer/Dockerfile -t danik-sticker-renderer:ci .
