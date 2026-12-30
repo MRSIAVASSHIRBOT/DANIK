@@ -25,9 +25,9 @@ The separate `NATIVE_DB` contains the Native core/productivity tables and all fi
 
 ### Deployment automation status
 
-The current Worker v64 is independently confirmed active through Cloudflare read-back. The GitHub Actions deploy workflow [48446396506](https://github.com/MRSIAVASSHIRBOT/MR_SIAVASH_EL_AI/actions/runs/48446396506) failed before D1 preflight because the repository's `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable are not configured. Its D1/deploy steps were skipped. Configure these through GitHub's secret/variable settings for future automated releases; never place values in source code or chat.
+The earlier audit note about missing GitHub Actions Cloudflare credentials is superseded by the successful production deployment on **2026-12-28**. Workflow [52220300407](https://github.com/MRSIAVASSHIRBOT/DANIK/actions/runs/52220300407), for commit `f703ec6ee6d92c938b4cf58950b7fa587f3b4ad0`, completed both Python/Worker test matrices, verified the required deployment credential and account variable, passed the production D1 file-output schema preflight, and deployed successfully. Its job log confirms Worker version `1509e070-f670-4ab4-8a63-70aa0f3e2e73` and verifies the production bindings, compatibility date, Cron configuration, `/health` and `/ready` endpoints. Secret values remain redacted and must never be copied into source code or chat.
 
-The direct version upload/deployment recorded in Cloudflare is separate from that failed GitHub Actions run. The current v64 deployment was read back at 100%, but its public `/health` and `/ready` endpoints were not independently re-probed in this audit. Previous smoke checks must not be presented as v64 evidence.
+Future main-branch releases can use the same automated path. Pull-request runs intentionally validate the test matrix but skip the production deploy job; production deployment starts only after a push to `main` (or an approved manual dispatch on `main`). A green pull-request test run alone is not evidence that production changed.
 
 ## Tests
 
