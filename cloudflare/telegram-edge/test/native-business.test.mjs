@@ -1567,3 +1567,18 @@ test("Business AI extracts an HTTP status embedded in a safe provider error mess
     call.params.chat_id === CUSTOMER_ID
   ), false);
 });
+
+
+test("owner private bot chat explains the correct Business reply context for /bizsticker", async () => {
+  const env = environment(new BusinessD1());
+  const ownerReplies = [];
+  const deps = dependencies(connection({ can_read_messages: true, can_reply: true }), [], ownerReplies);
+
+  const result = await handleNativeTelegramUpdate(env, ownerUpdate("/bizsticker", 899), deps);
+
+  assert.equal(result.status, "bizsticker_usage_guidance");
+  assert.equal(ownerReplies.length, 1);
+  assert.match(ownerReplies[0], /از مسیر حساب Telegram Business/);
+  assert.match(ownerReplies[0], /روی پیام متنی Reply کن و \/bizsticker را همان‌جا بفرست/);
+  assert.match(ownerReplies[0], /Worker ابری متن را به WebP تبدیل می‌کند/);
+});
