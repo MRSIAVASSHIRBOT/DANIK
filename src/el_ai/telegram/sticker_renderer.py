@@ -10,7 +10,6 @@ import hmac
 import json
 import os
 import secrets
-import textwrap
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -120,7 +119,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = json.loads(self.rfile.read(int(length)))
-            text = payload.get("text") if isinstance(payload, dict) else None
+            if not isinstance(payload, dict):
+                raise ValueError("Request body must be an object")
+            text = payload.get("text")
             if payload.get("format") != "webp" or payload.get("width") != 512 or payload.get("language") != "fa":
                 raise ValueError("Unsupported render contract")
             name = secrets.token_hex(16) + ".webp"
