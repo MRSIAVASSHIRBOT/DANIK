@@ -14,29 +14,30 @@
 - `/bizreadmode on|off` enables or disables automatic marking of newly received Business messages as read, after the owner opts in and the active connection has `can_read_messages`. `/bizread` marks the specific replied-to message as read.
 - `/bizafk set TEXT`, `/bizafk on` and `/bizafk off` configure an encrypted, static away response. The responder is off by default and enforces a four-hour per-customer cooldown. AI suggestion mode takes precedence over away replies so a customer never receives both for the same update.
 - `/bizbio TEXT`, `/bizbio reset` and `/bizname FIRST | LAST` update the connected Business profile only after checking the matching live profile-edit permission.
-- `/bizsticker` on a replied-to existing sticker re-sends it through the same Business connection. On a replied-to text/caption, it renders a WebP sticker inside Cloudflare Images and uploads the bytes directly to Telegram as a Business reply. The renderer receives the selected text only after the owner invokes the command; it must return a Telegram-compatible static WebP URL.
+- `/bizsticker` on a replied-to existing sticker re-sends it through the same Business connection. On a replied-to text/caption, it renders a WebP sticker inside Cloudflare Images and uploads the bytes directly to Telegram as a Business reply.
 - `/bizsummarize` and `/biztranslate LANGUAGE` operate on a message the owner replied to from the connected Business account. They use Workers AI and send the summary/translation only to the owner's private bot chat; they do not send a customer reply and do not persist the customer message body.
 
 ## Cloudflare-native text-to-sticker
 
-The \`/bizsticker\` command uses the Cloudflare Images binding directly inside the production Telegram Edge Worker. It rasterizes Persian text onto a 512×512 sticker canvas, encodes the result as static WebP, and uploads the bytes to Telegram's \`sendSticker\` endpoint as multipart form data. The Business connection ID and exact replied-to message are retained, so the sticker is sent through the connected Business account as a reply.
+The `/bizsticker` command uses the Cloudflare Images binding directly inside the production Telegram Edge Worker. It rasterizes Persian text onto a 512×512 sticker canvas, encodes the result as static WebP, and uploads the bytes to Telegram's `sendSticker` endpoint as multipart form data. The Business connection ID and exact replied-to message are retained, so the sticker is sent through the connected Business account as a reply.
 
 ### Runtime requirements
 
-- The production Worker must have the \`IMAGES\` binding. The production deployment script includes and verifies this binding as part of the Worker version.
+- The production Worker must have the `IMAGES` binding. The production deployment script includes and verifies this binding as part of the Worker version.
 - Cloudflare Images performs text rasterization and WebP output. The current text limit is 1,000 Unicode code points, matching the Cloudflare Images text-rasterization limit.
+- Cloudflare Images Free includes up to 5,000 unique transformations per month. On the Free plan, new unique transformations stop working after that limit rather than creating overage charges.
 - The generated WebP is checked against Telegram's 512 KiB static sticker limit before upload.
 - The Telegram Bot API token remains a Worker secret. The sticker bytes are sent directly from the Worker to Telegram; no public asset URL, Render service, R2 bucket, renderer URL or separate renderer secret is required.
-- Existing sticker replies still reuse the original Telegram \`file_id\`; no conversion is performed for that path.
+- Existing sticker replies still reuse the original Telegram `file_id`; no conversion is performed for that path.
 
 ### Deploy and verify
 
-1. Merge the Cloudflare-native implementation to \`main\`. The existing Cloudflare production workflow runs its Worker and Python test suites, then uploads a new Worker version with the \`IMAGES\` binding.
-2. Confirm the deployment workflow reports the \`IMAGES\` binding in the uploaded and active Worker version, and that \`/health\` and \`/ready\` pass.
-3. In the connected Telegram Business account, reply to a text message of up to 1,000 characters with \`/bizsticker\`.
-4. Confirm Telegram receives a static WebP sticker as a reply through the same Business connection. Also test a normal existing sticker reply to verify the original \`file_id\` resend path remains intact.
+1. Merge the Cloudflare-native implementation to `main`. The existing Cloudflare production workflow runs its Worker and Python test suites, then uploads a new Worker version with the `IMAGES` binding.
+2. Confirm the deployment workflow reports the `IMAGES` binding in the uploaded and active Worker version, and that `/health` and `/ready` pass.
+3. In the connected Telegram Business account, reply to a text message of up to 1,000 characters with `/bizsticker`.
+4. Confirm Telegram receives a static WebP sticker as a reply through the same Business connection. Also test a normal existing sticker reply to verify the original `file_id` resend path remains intact.
 
-The prior Python renderer under \`deploy/sticker-renderer/\` and its Render Blueprint are not part of this Cloudflare-native command path. They are retained in the repository as legacy deployment assets but are not required or invoked by \`/bizsticker\`.
+The prior Python renderer under `deploy/sticker-renderer/` and its Render Blueprint are not part of this Cloudflare-native command path. They are retained in the repository as legacy deployment assets but are not required or invoked by `/bizsticker`.
 
 ## Owner command workflow
 
