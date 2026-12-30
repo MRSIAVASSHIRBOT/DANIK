@@ -778,14 +778,16 @@ test("Business reply commands can mark a replied message read or re-send an exis
 test("Business text reply can be rendered as a WebP sticker and sent with current reply rights", async () => {
   const db = new BusinessD1();
   const env = environment(db);
-  env.BUSINESS_TEXT_STICKER_RENDERER_URL = "https://sticker-render.example/render";
-  env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN = "x".repeat(32);
   await registerConnection(env, { can_read_messages: true, can_reply: true });
   const calls = [];
   const deps = dependencies(connection({ can_read_messages: true, can_reply: true }), calls);
-  deps.renderTextSticker = async (_env, text) => {
+  deps.renderBusinessStickerWebP = async (_env, text) => {
     assert.equal(text, "متن آزمایشی فارسی ✨");
-    return "https://sticker-render.example/" + "a".repeat(32) + ".webp";
+    return new Uint8Array([82, 73, 70, 70]);
+  };
+  deps.telegramStickerUpload = async (_env, params, bytes) => {
+    calls.push({ method: "sendStickerUpload", params, byteLength: bytes.byteLength });
+    return { message_id: 900 };
   };
   const result = await handleNativeBusinessUpdate(env, {
     update_id: 602,
@@ -806,9 +808,10 @@ test("Business text reply can be rendered as a WebP sticker and sent with curren
   }, deps);
   assert.equal(result.status, "business_text_sticker_sent");
   assert.ok(calls.some((call) =>
-    call.method === "sendSticker" &&
-    call.params.sticker === "https://sticker-render.example/" + "a".repeat(32) + ".webp" &&
+    call.method === "sendStickerUpload" &&
+    call.byteLength === 4 &&
     call.params.business_connection_id === "business-connection-1" &&
+    call.params.chat_id === CUSTOMER_ID &&
     call.params.reply_parameters.message_id === 501
   ));
 });
