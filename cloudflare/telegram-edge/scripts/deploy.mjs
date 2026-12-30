@@ -106,6 +106,14 @@ function activeVersion(deployments) {
 
 const settingsBefore = await api("GET", `${basePath}/settings`);
 assertBindings(settingsBefore.bindings, "Pre-deploy check", allowedBindingInventories);
+const previousBindingInventory = bindingInventory(settingsBefore.bindings);
+const rendererWasAlreadyConfigured =
+  previousBindingInventory.includes("BUSINESS_TEXT_STICKER_RENDERER_URL:plain_text") &&
+  previousBindingInventory.includes("BUSINESS_TEXT_STICKER_RENDERER_TOKEN:secret_text");
+const rendererWillBeConfigured = Boolean(rendererConfig || rendererWasAlreadyConfigured);
+const expectedActiveBindingInventory = rendererWillBeConfigured
+  ? [expectedBindings]
+  : [baseExpectedBindings];
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -469,7 +477,7 @@ try {
   if (!versionId) throw new Error("Cloudflare did not return a Worker version ID.");
 
   const version = await getUploadedVersionWithRetry(api, basePath, versionId);
-  assertBindings(version.resources?.bindings, "Uploaded-version verification");
+  assertBindings(version.resources?.bindings, "Uploaded-version verification", expectedActiveBindingInventory);
 
   const deploymentsImmediatelyBefore = await api("GET", `${basePath}/deployments`);
   const stillActiveVersionId = activeVersion(deploymentsImmediatelyBefore.deployments);
@@ -495,7 +503,7 @@ try {
     if (latest?.versions?.length !== 1 || latest.versions[0].version_id !== versionId || latest.versions[0].percentage !== 100) {
       throw new Error("Post-deploy verification failed: new version is not serving 100% traffic.");
     }
-    assertBindings(settingsAfter.bindings, "Post-deploy check");
+    assertBindings(settingsAfter.bindings, "Post-deploy check", expectedActiveBindingInventory);
     if (settingsAfter.compatibility_date !== compatibilityDate) {
       throw new Error("Post-deploy verification failed: compatibility date changed unexpectedly.");
     }
@@ -521,6 +529,11 @@ try {
     }
 
     console.log(`Deployed Worker version ${versionId} for commit ${commitSha.slice(0, 7)}; bindings, compatibility date, Cron, /health and /ready verified.`);
+    console.log(
+      rendererWillBeConfigured
+        ? "Business text-sticker renderer bindings are present and verified in the deployed Worker."
+        : "Business text-to-sticker is deployed but remains disabled: the renderer URL and secret are not configured.",
+    );
   } catch (verificationError) {
     await api("POST", `${basePath}/deployments`, {
       strategy: "percentage",
