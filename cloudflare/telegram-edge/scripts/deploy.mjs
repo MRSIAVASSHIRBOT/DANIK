@@ -1,6 +1,5 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
-import { resolveBusinessStickerRendererConfig } from "./sticker-renderer-config.mjs";
 import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, assertNativeChannelPostTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -10,7 +9,6 @@ import { join, resolve } from "node:path";
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 const commitSha = process.env.GITHUB_SHA;
-const rendererConfig = resolveBusinessStickerRendererConfig(process.env);
 const workerName = "mr-siavash-el-ir-bot";
 const compatibilityDate = "2026-11-30";
 const baseExpectedBindings = [
@@ -31,26 +29,44 @@ const baseExpectedBindings = [
   ["FRASO_PUBLIC_URL", "plain_text"],
   ["WEBHOOK_SETUP_SECRET", "secret_text"],
 ];
-const rendererExpectedBindings = [
+const legacyRendererExpectedBindings = [
   ["BUSINESS_TEXT_STICKER_RENDERER_URL", "plain_text"],
   ["BUSINESS_TEXT_STICKER_RENDERER_TOKEN", "secret_text"],
 ];
-const expectedBindings = [...baseExpectedBindings, ...rendererExpectedBindings];
 const previousBindings = baseExpectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
 const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
-const rendererExpectedPreviousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
-const rendererExpectedPreBusinessBindings = rendererExpectedPreviousBindings.filter(
+const cloudflareImagesExpectedBindings = [...baseExpectedBindings, ["IMAGES", "images"]];
+const cloudflareImagesExpectedPreviousBindings = cloudflareImagesExpectedBindings.filter(
+  ([name]) => name !== "FRASO_CHANNEL_ID",
+);
+const cloudflareImagesExpectedPreBusinessBindings = cloudflareImagesExpectedPreviousBindings.filter(
+  ([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED",
+);
+const cloudflareImagesWithLegacyRendererBindings = [
+  ...cloudflareImagesExpectedBindings,
+  ...legacyRendererExpectedBindings,
+];
+const cloudflareImagesWithLegacyRendererPreviousBindings = cloudflareImagesWithLegacyRendererBindings.filter(
+  ([name]) => name !== "FRASO_CHANNEL_ID",
+);
+const cloudflareImagesWithLegacyRendererPreBusinessBindings = cloudflareImagesWithLegacyRendererPreviousBindings.filter(
   ([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED",
 );
 const allowedBindingInventories = [
   preBusinessBindings,
   previousBindings,
   baseExpectedBindings,
-  rendererExpectedPreBusinessBindings,
-  rendererExpectedPreviousBindings,
-  expectedBindings,
+  [...preBusinessBindings, ...legacyRendererExpectedBindings],
+  [...previousBindings, ...legacyRendererExpectedBindings],
+  [...baseExpectedBindings, ...legacyRendererExpectedBindings],
+  cloudflareImagesExpectedPreBusinessBindings,
+  cloudflareImagesExpectedPreviousBindings,
+  cloudflareImagesExpectedBindings,
+  cloudflareImagesWithLegacyRendererPreBusinessBindings,
+  cloudflareImagesWithLegacyRendererPreviousBindings,
+  cloudflareImagesWithLegacyRendererBindings,
 ];
-const keepBindingTypes = ["ai", "d1", "plain_text", "secret_text"];
+const keepBindingTypes = ["ai", "d1", "images", "plain_text", "secret_text"];
 
 if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) {
   throw new Error("CLOUDFLARE_ACCOUNT_ID is missing or malformed.");
@@ -107,13 +123,12 @@ function activeVersion(deployments) {
 const settingsBefore = await api("GET", `${basePath}/settings`);
 assertBindings(settingsBefore.bindings, "Pre-deploy check", allowedBindingInventories);
 const previousBindingInventory = bindingInventory(settingsBefore.bindings);
-const rendererWasAlreadyConfigured =
+const legacyRendererWasAlreadyConfigured =
   previousBindingInventory.includes("BUSINESS_TEXT_STICKER_RENDERER_URL:plain_text") &&
   previousBindingInventory.includes("BUSINESS_TEXT_STICKER_RENDERER_TOKEN:secret_text");
-const rendererWillBeConfigured = Boolean(rendererConfig || rendererWasAlreadyConfigured);
-const expectedActiveBindingInventory = rendererWillBeConfigured
-  ? [expectedBindings]
-  : [baseExpectedBindings];
+const expectedActiveBindingInventory = legacyRendererWasAlreadyConfigured
+  ? [cloudflareImagesWithLegacyRendererBindings]
+  : [cloudflareImagesExpectedBindings];
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -460,7 +475,7 @@ try {
     bindings: [
       { name: "TELEGRAM_BUSINESS_UPDATES_ENABLED", type: "plain_text", text: "true" },
       { name: "FRASO_CHANNEL_ID", type: "plain_text", text: "@MR_SIAVASH_IR_CIA_BOT" },
-      ...(rendererConfig?.bindings || []),
+      { name: "IMAGES", type: "images" },
     ],
     annotations: {
       "workers/commit_sha": commitSha,
@@ -529,11 +544,7 @@ try {
     }
 
     console.log(`Deployed Worker version ${versionId} for commit ${commitSha.slice(0, 7)}; bindings, compatibility date, Cron, /health and /ready verified.`);
-    console.log(
-      rendererWillBeConfigured
-        ? "Business text-sticker renderer bindings are present and verified in the deployed Worker."
-        : "Business text-to-sticker is deployed but remains disabled: the renderer URL and secret are not configured.",
-    );
+    console.log("Business text-sticker rendering is Cloudflare-native through the verified IMAGES binding; no external renderer URL or secret is required.");
   } catch (verificationError) {
     await api("POST", `${basePath}/deployments`, {
       strategy: "percentage",
