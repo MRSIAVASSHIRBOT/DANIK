@@ -9,12 +9,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DANIK_STICKER_FONT_PATH=/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-noto-core \
+    && apt-get install -y --no-install-recommends \
+        build-essential pkg-config fonts-noto-core \
+        libfreetype6-dev libwebp-dev libharfbuzz-dev libfribidi-dev libraqm-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 RUN python -m pip install --no-cache-dir --upgrade pip \
-    && python -m pip install --no-cache-dir "Pillow>=11,<14"
+    && python -m pip install --no-cache-dir --no-binary=Pillow "Pillow>=11,<14" \
+    && python -c "from PIL import features; assert features.check('raqm'); assert features.check('webp')"
 
 COPY src/el_ai/ /app/el_ai/
 RUN mkdir -p /tmp/danik-sticker-output && chmod 700 /tmp/danik-sticker-output
