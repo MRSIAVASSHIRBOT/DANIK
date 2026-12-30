@@ -14,8 +14,12 @@
 - `/bizreadmode on|off` enables or disables automatic marking of newly received Business messages as read, after the owner opts in and the active connection has `can_read_messages`. `/bizread` marks the specific replied-to message as read.
 - `/bizafk set TEXT`, `/bizafk on` and `/bizafk off` configure an encrypted, static away response. The responder is off by default and enforces a four-hour per-customer cooldown. AI suggestion mode takes precedence over away replies so a customer never receives both for the same update.
 - `/bizbio TEXT`, `/bizbio reset` and `/bizname FIRST | LAST` update the connected Business profile only after checking the matching live profile-edit permission.
-- `/bizsticker` on a replied-to existing sticker re-sends that sticker through the same Business connection. It does not convert arbitrary text or images into a new sticker file in this release.
+- `/bizsticker` on a replied-to existing sticker re-sends it through the same Business connection. On a replied-to text/caption, it can request a rendered WebP sticker from the configured `BUSINESS_TEXT_STICKER_RENDERER_URL` HTTPS endpoint and send its returned same-origin `sticker_url`. The renderer receives the selected text only after the owner invokes the command; it must return a Telegram-compatible static WebP URL.
 - `/bizsummarize` and `/biztranslate LANGUAGE` operate on a message the owner replied to from the connected Business account. They use Workers AI and send the summary/translation only to the owner's private bot chat; they do not send a customer reply and do not persist the customer message body.
+
+## Text-to-sticker renderer setup
+
+Set the Worker variable `BUSINESS_TEXT_STICKER_RENDERER_URL` to an HTTPS endpoint owned/trusted by the operator. The endpoint accepts `POST` JSON `{ text, format: "webp", width: 512, max_height: 512, language: "fa" }` and returns JSON `{ sticker_url: "https://same-host/path/file.webp" }`. The Worker rejects non-HTTPS, cross-origin, credential-bearing and fragment URLs, and times out the render request after 10 seconds. The renderer must shape Persian/RTL text, produce a static WebP sticker file compliant with Telegram's sticker requirements, and host the result at the same origin. Without this endpoint, existing-sticker resend still works and text conversion responds with a setup notice.
 
 ## Owner command workflow
 
