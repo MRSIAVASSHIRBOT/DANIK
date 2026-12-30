@@ -4511,7 +4511,14 @@ async function handleNativeBusinessOwnerReplyCommand(env, update, deps, nowMs) {
       try {
         const response = await fetch(rendererConfig, {
           method: "POST",
-          headers: { "content-type": "application/json", "accept": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "accept": "application/json",
+            ...(typeof env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN === "string" &&
+              env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN.length >= 32
+              ? { "authorization": "Bearer " + env.BUSINESS_TEXT_STICKER_RENDERER_TOKEN }
+              : {}),
+          },
           body: JSON.stringify({ text, format: "webp", width: 512, max_height: 512, language: "fa" }),
           signal: controller.signal,
         });
