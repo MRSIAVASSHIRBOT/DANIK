@@ -4564,7 +4564,7 @@ async function handleNativeBusinessOwnerReplyCommand(env, update, deps, nowMs) {
         stickerAsset.password ||
         stickerAsset.search ||
         stickerAsset.hash ||
-        !/^\\/[a-f0-9]{32}\\.webp$/.test(stickerAsset.pathname)
+        !/^\/[a-f0-9]{32}\.webp$/.test(stickerAsset.pathname)
       ) {
         throw new Error("invalid_sticker_asset_url");
       }
