@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: danik-business-sticker-renderer
+    runtime: docker
+    region: frankfurt
+    dockerfilePath: ./deploy/sticker-renderer/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DANIK_STICKER_RENDERER_TOKEN
+        sync: false
+      - key: DANIK_STICKER_RENDERER_HOST
+        value: 0.0.0.0
+      - key: DANIK_STICKER_RENDERER_PORT
+        value: "10000"
+      - key: DANIK_STICKER_OUTPUT_DIR
+        value: /tmp/danik-sticker-output
+      - key: DANIK_STICKER_FONT_PATH
+        value: /usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf
