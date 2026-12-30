@@ -5638,6 +5638,15 @@ export async function handleNativeTelegramUpdate(env, update, deps = {}) {
     return handlePublicHistoryCommand(env, { ...message, text: "/history clear" }, deps, nowMs);
   }
   if (command === "/stop") return stopNativeGeneration(env, message, deps, nowMs);
+  if (command === "/bizsticker") {
+    await reply(
+      env,
+      message.chatId,
+      "تبدیل متن به استیکر از مسیر حساب Telegram Business انجام می‌شود، نه گفت‌وگوی خصوصی خود ربات. به چت مشتری از طریق حساب Business برو، روی پیام متنی Reply کن و /bizsticker را همان‌جا بفرست. Worker ابری متن را به WebP تبدیل می‌کند و استیکر را در همان چت به‌صورت Reply می‌فرستد. اگر در چت Business هم فرمان بی‌پاسخ ماند، /bizstatus را در پیوی ربات بفرست تا اتصال و مجوزها بررسی شوند.",
+      deps,
+    );
+    return { status: "bizsticker_usage_guidance" };
+  }
   if (command && !message.isOwner) {
     await reply(env, message.chatId, "این فرمان فقط برای مالک ربات و فضای خصوصی او فعال است؛ ابزارهای عمومی را با /menu ببین.", deps);
     return { status: "owner_only" };
