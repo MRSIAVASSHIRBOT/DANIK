@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential pkg-config fonts-noto-core \
+        build-essential pkg-config fonts-noto-core libjpeg62-turbo-dev zlib1g-dev \
         libfreetype6-dev libwebp-dev libharfbuzz-dev libfribidi-dev libraqm-dev \
     && rm -rf /var/lib/apt/lists/*
 
