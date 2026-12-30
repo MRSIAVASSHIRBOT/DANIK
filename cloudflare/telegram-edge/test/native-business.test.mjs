@@ -786,9 +786,23 @@ test("Business text reply can be rendered as a WebP sticker and sent with curren
     assert.equal(text, "متن آزمایشی فارسی ✨");
     return "https://sticker-render.example/assets/test.webp";
   };
-  const result = await handleNativeBusinessUpdate(env, commandUpdate("/bizsticker", {
-    text: "متن آزمایشی فارسی ✨",
-  }), deps);
+  const result = await handleNativeBusinessUpdate(env, {
+    update_id: 602,
+    business_message: {
+      business_connection_id: "business-connection-1",
+      message_id: 703,
+      chat: { id: CUSTOMER_ID, type: "private" },
+      from: { id: OWNER_ID },
+      is_from_business_account: true,
+      text: "/bizsticker",
+      reply_to_message: {
+        message_id: 501,
+        chat: { id: CUSTOMER_ID, type: "private" },
+        from: { id: CUSTOMER_ID, is_bot: false },
+        text: "متن آزمایشی فارسی ✨",
+      },
+    },
+  }, deps);
   assert.equal(result.status, "business_text_sticker_sent");
   assert.ok(calls.some((call) =>
     call.method === "sendSticker" &&
