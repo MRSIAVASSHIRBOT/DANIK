@@ -33,7 +33,7 @@ PUBLIC_BASE_URL = (
 ).rstrip("/")
 FONT_PATH = os.environ.get("DANIK_STICKER_FONT_PATH", "").strip()
 TOKEN = os.environ.get("DANIK_STICKER_RENDERER_TOKEN", "")
-ASSET_NAME_RE = re.compile(r"^/([a-f0-9]{32})\\.webp$")
+ASSET_NAME_RE = re.compile(r"^/([a-f0-9]{32})\.webp$")
 
 
 def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -83,7 +83,7 @@ def render_text_sticker(text: str, destination: Path) -> Path:
     """Render bounded RTL-aware text to a Telegram-compliant static WebP sticker."""
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_CHARS:
         raise ValueError("Text must contain 1–1800 characters")
-    if any(ord(char) < 0x20 and char not in "\\n\\t" for char in text):
+    if any(ord(char) < 0x20 and char not in "\n\t" for char in text):
         raise ValueError("Text contains unsupported control characters")
 
     image = Image.new("RGBA", (CANVAS_WIDTH, CANVAS_HEIGHT), (0, 0, 0, 0))
