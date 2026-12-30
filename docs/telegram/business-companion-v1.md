@@ -28,20 +28,25 @@ The repository includes `deploy/sticker-renderer/Dockerfile` and a Render Bluepr
 1. Create a web service from this repository using the Blueprint. The service builds from the included Dockerfile, installs a Noto Arabic font, and exposes `/health`, `/render`, and the generated `.webp` assets over the provider's HTTPS hostname.
 2. Set `DANIK_STICKER_RENDERER_TOKEN` as a secret in the hosting service. Use a randomly generated value of at least 32 characters. Do not commit it or paste it into chat.
 3. Keep the renderer at one instance while it uses local temporary asset storage. Horizontal scaling requires a shared object store so the instance that receives Telegram's asset request can read the generated file.
-4. Configure a non-sleeping runtime for reliable replies. A host that cold-starts beyond the Worker renderer's 10-second request timeout can make the command fail.
+4. Use a host that remains available for inbound requests. A sleeping service that takes longer than the Worker’s 20-second render timeout to wake can make the command fail.
 5. Check `https://<service-host>/health`; it should return `{"status":"ok"}`.
 
 Render's `RENDER_EXTERNAL_URL` is used as the public HTTPS origin when `DANIK_STICKER_PUBLIC_BASE_URL` is not explicitly provided.
 
-### Connect the Cloudflare Worker
+### Connect the Cloudflare Worker through GitHub Actions
 
-Set the Worker variable `BUSINESS_TEXT_STICKER_RENDERER_URL` to `https://<service-host>/render`. Set the Worker secret `BUSINESS_TEXT_STICKER_RENDERER_TOKEN` to exactly the same secret used by the renderer. Keep both values in their respective hosting dashboards; never place them in source code.
+In the repository, open **Settings → Secrets and variables → Actions** and add both values together:
 
-The Worker sends `POST` JSON `{ text, format: "webp", width: 512, max_height: 512, language: "fa" }`, validates the returned same-origin HTTPS asset URL, then calls Telegram `sendSticker` with the active `business_connection_id` and reply target. The request to the renderer is bounded by a 10-second timeout. The renderer requires bearer authentication, rejects malformed/oversized requests, restricts asset paths to random WebP filenames, suppresses request logging, and removes assets after one hour.
+- Repository **Variable** `BUSINESS_TEXT_STICKER_RENDERER_URL`: `https://<service-host>/render`.
+- Repository **Secret** `BUSINESS_TEXT_STICKER_RENDERER_TOKEN`: exactly the same random token configured as `DANIK_STICKER_RENDERER_TOKEN` on the renderer service.
+
+The production deployment workflow reads these values, validates them, and adds the URL as a Worker `plain_text` binding and the token as a Worker `secret_text` binding. The deploy script accepts either the existing binding inventory or the complete renderer pair; partial configuration is rejected before upload. If both values are absent, text conversion stays disabled and existing Worker bindings are preserved. Secret values are never written to source code or printed in logs.
+
+The Worker sends `POST` JSON `{ text, format: "webp", width: 512, max_height: 512, language: "fa" }`, validates the returned same-origin HTTPS asset URL, then calls Telegram `sendSticker` with the active `business_connection_id` and reply target. The request to the renderer is bounded by a 20-second timeout. The renderer requires bearer authentication, rejects malformed/oversized requests, restricts asset paths to random WebP filenames, suppresses request logging, and removes assets after one hour.
 
 ### Local smoke test
 
-Run the service with `DANIK_STICKER_RENDERER_TOKEN` (32+ random characters) and `DANIK_STICKER_PUBLIC_BASE_URL` set. Send an authenticated request to `/render` using the JSON contract above, then fetch the returned `sticker_url` and verify the response is `image/webp`, 512×512 and no larger than 512 KiB. Finally test `/bizsticker` by replying to a text message from the connected Telegram Business account.
+Run the service with `DANIK_STICKER_RENDERER_TOKEN` (32+ random characters) and `DANIK_STICKER_PUBLIC_BASE_URL` set. Send an authenticated request to `/render` using the JSON contract above, then fetch the returned `sticker_url` and verify the response is `image/webp`, 512×512 and no larger than 512 KiB. Finally test `/bizsticker` by replying to a text message from the connected Telegram Business account, with the connected bot allowed to reply.
 
 Without a configured renderer URL and matching Worker secret, text conversion remains disabled and the command responds with a setup notice; existing-sticker resend continues to work.
 
