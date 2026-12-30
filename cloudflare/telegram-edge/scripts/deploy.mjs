@@ -1,5 +1,6 @@
 import { assertBridgeHubStatusSchema, assertBridgeRuntimeStatusSchema, assertTelegramJobFileSchema, findQueueDatabaseBinding } from "./d1-schema.mjs";
 import { getPromotedDeploymentWithRetry, getUploadedVersionWithRetry } from "./deploy-retry.mjs";
+import { resolveBusinessStickerRendererConfig } from "./sticker-renderer-config.mjs";
 import { assertNativeBusinessTable, assertNativeCoreSchema, assertNativeInteractionTable, assertNativeChannelPostTable, findNativeDatabaseBinding } from "./native-business-schema.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -9,9 +10,10 @@ import { join, resolve } from "node:path";
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 const commitSha = process.env.GITHUB_SHA;
+const rendererConfig = resolveBusinessStickerRendererConfig(process.env);
 const workerName = "mr-siavash-el-ir-bot";
 const compatibilityDate = "2026-11-30";
-const expectedBindings = [
+const baseExpectedBindings = [
   ["AI", "ai"],
   ["AI_MODEL", "plain_text"],
   ["ALLOWED_TELEGRAM_USER_ID", "plain_text"],
@@ -28,6 +30,25 @@ const expectedBindings = [
   ["FRASO_CHANNEL_ID", "plain_text"],
   ["FRASO_PUBLIC_URL", "plain_text"],
   ["WEBHOOK_SETUP_SECRET", "secret_text"],
+];
+const rendererExpectedBindings = [
+  ["BUSINESS_TEXT_STICKER_RENDERER_URL", "plain_text"],
+  ["BUSINESS_TEXT_STICKER_RENDERER_TOKEN", "secret_text"],
+];
+const expectedBindings = [...baseExpectedBindings, ...rendererExpectedBindings];
+const previousBindings = baseExpectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
+const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
+const rendererExpectedPreviousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
+const rendererExpectedPreBusinessBindings = rendererExpectedPreviousBindings.filter(
+  ([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED",
+);
+const allowedBindingInventories = [
+  preBusinessBindings,
+  previousBindings,
+  baseExpectedBindings,
+  rendererExpectedPreBusinessBindings,
+  rendererExpectedPreviousBindings,
+  expectedBindings,
 ];
 const keepBindingTypes = ["ai", "d1", "plain_text", "secret_text"];
 
@@ -64,7 +85,7 @@ async function api(method, path, body) {
 function bindingInventory(bindings) {
   return (bindings || []).map(({ name, type }) => [name, type].join(":")).sort();
 }
-function assertBindings(bindings, label, expectedInventories = [expectedBindings]) {
+function assertBindings(bindings, label, expectedInventories = allowedBindingInventories) {
   const actual = bindingInventory(bindings);
   const matches = expectedInventories.some((expectedPairs) => {
     const expected = expectedPairs.map(([name, type]) => `${name}:${type}`).sort();
@@ -84,9 +105,7 @@ function activeVersion(deployments) {
 }
 
 const settingsBefore = await api("GET", `${basePath}/settings`);
-const previousBindings = expectedBindings.filter(([name]) => name !== "FRASO_CHANNEL_ID");
-const preBusinessBindings = previousBindings.filter(([name]) => name !== "TELEGRAM_BUSINESS_UPDATES_ENABLED");
-assertBindings(settingsBefore.bindings, "Pre-deploy check", [preBusinessBindings, previousBindings, expectedBindings]);
+assertBindings(settingsBefore.bindings, "Pre-deploy check", allowedBindingInventories);
 const observabilityBefore = JSON.stringify(settingsBefore.observability || null);
 
 // File-bridge routes select the durable output receipt columns. Never upload
@@ -433,6 +452,7 @@ try {
     bindings: [
       { name: "TELEGRAM_BUSINESS_UPDATES_ENABLED", type: "plain_text", text: "true" },
       { name: "FRASO_CHANNEL_ID", type: "plain_text", text: "@MR_SIAVASH_IR_CIA_BOT" },
+      ...(rendererConfig?.bindings || []),
     ],
     annotations: {
       "workers/commit_sha": commitSha,
