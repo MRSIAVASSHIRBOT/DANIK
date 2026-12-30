@@ -14,7 +14,7 @@ from el_ai.telegram.sticker_renderer import render_text_sticker
 
 
 def test_render_text_sticker_outputs_transparent_webp_with_persian_text(tmp_path: Path):
-    output = render_text_sticker("سلام DANIK ✨\\nمتن فارسی", tmp_path / "test.webp")
+    output = render_text_sticker("سلام DANIK ✨\nمتن فارسی", tmp_path / "test.webp")
     assert output.exists()
     assert 0 < output.stat().st_size <= renderer.MAX_STICKER_BYTES
     with Image.open(output) as image:
@@ -31,7 +31,7 @@ def test_render_text_sticker_rejects_empty_or_oversized_input(tmp_path: Path, te
 
 def test_render_text_sticker_rejects_control_characters(tmp_path: Path):
     with pytest.raises(ValueError):
-        render_text_sticker("hello\\x01world", tmp_path / "invalid.webp")
+        render_text_sticker("hello\x01world", tmp_path / "invalid.webp")
 
 
 @pytest.fixture
