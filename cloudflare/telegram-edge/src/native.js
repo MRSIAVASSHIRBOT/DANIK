@@ -1582,6 +1582,17 @@ const BUSINESS_AUTONOMY_JSON_SCHEMA = {
   additionalProperties: false,
 };
 
+function businessAiResponseFormat() {
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "BusinessAutonomyResponse",
+      schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
+      strict: true,
+    },
+  };
+}
+
 const BUSINESS_AUTONOMY_JSON_MODELS = new Set([
   "@cf/zai-org/glm-4.7-flash",
   "@cf/meta/llama-3.1-8b-instruct-fast",
@@ -3474,10 +3485,7 @@ function buildNativeBusinessAutonomyHelpers(env, deps, nowMs) {
         max_tokens: 800,
         temperature: 0.1,
         ...businessAiModelOptions(model),
-        response_format: {
-          type: "json_schema",
-          json_schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
-        },
+        response_format: businessAiResponseFormat(),
       };
       const result = await runBusinessAutonomyAiWithFallback(env, model, input, deps);
       // Workers AI JSON Mode returns the parsed schema under response
@@ -4242,10 +4250,7 @@ async function handleNativeBusinessAiTestCommand(env, message, deps) {
       max_tokens: 800,
       temperature: 0.1,
       ...businessAiModelOptions(model),
-      response_format: {
-        type: "json_schema",
-        json_schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
-      },
+      response_format: businessAiResponseFormat(),
     };
     const result = await runBusinessAutonomyAiWithFallback(env, model, input, deps);
     const structured = result?.response;
