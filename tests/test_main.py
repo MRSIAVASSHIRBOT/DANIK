@@ -1665,7 +1665,7 @@ def test_bridge_job_maps_only_read_only_local_agent_dispatch_text():
             owners,
         ) is None
 
-    assert BRIDGE_AGENT_COMMANDS == frozenset({"/winstatus", "/wintasks", "/winprocesses"})
+    assert BRIDGE_AGENT_COMMANDS == frozenset({"/winstatus", "/wintasks", "/winprocesses", "/telegramstatus", "/telegramcheck"})
 
 
 def test_bridge_job_maps_only_allowlisted_owner_dispatch_text():
