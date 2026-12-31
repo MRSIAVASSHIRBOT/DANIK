@@ -1274,15 +1274,19 @@ test("Business AI autonomy uses a JSON-Mode model and parses GLM chat-completion
       assert.deepEqual(input.response_format, {
         type: "json_schema",
         json_schema: {
-          type: "object",
-          properties: {
-            importance: { type: "string", enum: ["normal", "important", "urgent"] },
-            escalate: { type: "boolean" },
-            reason: { type: "string" },
-            reply: { type: "string" },
+          name: "BusinessAutonomyResponse",
+          schema: {
+            type: "object",
+            properties: {
+              importance: { type: "string", enum: ["normal", "important", "urgent"] },
+              escalate: { type: "boolean" },
+              reason: { type: "string" },
+              reply: { type: "string" },
+            },
+            required: ["importance", "escalate", "reason", "reply"],
+            additionalProperties: false,
           },
-          required: ["importance", "escalate", "reason", "reply"],
-          additionalProperties: false,
+          strict: true,
         },
       });
       return {
