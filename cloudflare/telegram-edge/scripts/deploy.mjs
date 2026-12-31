@@ -98,8 +98,21 @@ async function api(method, path, body) {
   }
   return payload.result;
 }
+// Preserve these pre-existing Telegram client bindings without allowing
+// arbitrary unknown bindings to bypass the deployment inventory guard.
+const preservedOptionalBindings = new Map([
+  ["APIHASH", "secret_text"],
+  ["APIID", "plain_text"],
+]);
+
 function bindingInventory(bindings) {
-  return (bindings || []).map(({ name, type }) => [name, type].join(":")).sort();
+  return (bindings || []).filter(({ name, type }) => {
+    if (!preservedOptionalBindings.has(name)) return true;
+    if (preservedOptionalBindings.get(name) !== type) {
+      throw new Error("Worker binding inventory changed; deployment stopped safely.");
+    }
+    return false;
+  }).map(({ name, type }) => [name, type].join(":")).sort();
 }
 function assertBindings(bindings, label, expectedInventories = allowedBindingInventories) {
   const actual = bindingInventory(bindings);
