@@ -1588,6 +1588,15 @@ const BUSINESS_AUTONOMY_JSON_MODELS = new Set([
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 ]);
 
+function businessAiModelOptions(model) {
+  // GLM-4.7 Flash may spend its generation budget on reasoning and return
+  // an empty assistant content field. Business replies require concise,
+  // machine-readable output, so disable the model's thinking mode.
+  return model === "@cf/zai-org/glm-4.7-flash"
+    ? { chat_template_kwargs: { enable_thinking: false } }
+    : {};
+}
+
 async function selectedBusinessAutonomyAiModel(env) {
   const selectedModel = await selectedAiModel(env);
   return BUSINESS_AUTONOMY_JSON_MODELS.has(selectedModel)
@@ -3464,6 +3473,7 @@ function buildNativeBusinessAutonomyHelpers(env, deps, nowMs) {
         ],
         max_tokens: 800,
         temperature: 0.1,
+        ...businessAiModelOptions(model),
         response_format: {
           type: "json_schema",
           json_schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
@@ -4231,6 +4241,7 @@ async function handleNativeBusinessAiTestCommand(env, message, deps) {
       ],
       max_tokens: 800,
       temperature: 0.1,
+      ...businessAiModelOptions(model),
       response_format: {
         type: "json_schema",
         json_schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
