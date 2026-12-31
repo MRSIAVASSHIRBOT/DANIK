@@ -1250,7 +1250,7 @@ test("Business autonomy report exposes outcomes without customer identifiers or 
 });
 
 
-test("Business AI autonomy uses a JSON-Mode model and accepts Workers AI structured response objects", async () => {
+test("Business AI autonomy uses a JSON-Mode model and parses GLM chat-completion JSON content", async () => {
   const db = new BusinessD1();
   const env = environment(db);
   // A retired general-chat binding and retired allowlist entries must not
@@ -1273,24 +1273,36 @@ test("Business AI autonomy uses a JSON-Mode model and accepts Workers AI structu
       assert.deepEqual(input.response_format, {
         type: "json_schema",
         json_schema: {
-          type: "object",
-          properties: {
-            importance: { type: "string", enum: ["normal", "important", "urgent"] },
-            escalate: { type: "boolean" },
-            reason: { type: "string" },
-            reply: { type: "string" },
+          name: "business_autonomy_reply",
+          schema: {
+            type: "object",
+            properties: {
+              importance: { type: "string", enum: ["normal", "important", "urgent"] },
+              escalate: { type: "boolean" },
+              reason: { type: "string" },
+              reply: { type: "string" },
+            },
+            required: ["importance", "escalate", "reason", "reply"],
+            additionalProperties: false,
           },
-          required: ["importance", "escalate", "reason", "reply"],
-          additionalProperties: false,
+          strict: true,
         },
       });
       return {
-        response: {
-          importance: "normal",
-          escalate: false,
-          reason: "routine_request",
-          reply: "سلام، چطور می‌توانیم راهنمایی‌تان کنیم؟",
-        },
+        id: "chatcmpl-test",
+        choices: [{
+          index: 0,
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              importance: "normal",
+              escalate: false,
+              reason: "routine_request",
+              reply: "سلام، چطور می‌توانیم راهنمایی‌تان کنیم؟",
+            }),
+          },
+          finish_reason: "stop",
+        }],
       };
     },
   );
