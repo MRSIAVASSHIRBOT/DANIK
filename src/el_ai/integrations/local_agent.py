@@ -189,6 +189,37 @@ class LocalAgentClient:
             "capabilities": sorted(set(capabilities)),
         }
 
+    async def telegram_account_status(self) -> dict[str, object]:
+        """Read masked local Telegram-session metadata; never retrieve credentials."""
+        data = await self._request("GET", "/v1/telegram-account/status")
+        configured = data.get("configured")
+        if (
+            not isinstance(configured, bool)
+            or data.get("mode") != "local_only"
+            or data.get("messaging_enabled") is not False
+            or set(data) != {"configured", "mode", "messaging_enabled"}
+        ):
+            raise LocalAgentError("EL_AGENT returned an invalid Telegram account status")
+        return {
+            "configured": configured,
+            "mode": "local_only",
+            "messaging_enabled": False,
+        }
+
+    async def telegram_account_check(self) -> dict[str, object]:
+        """Request an explicit read-only Telegram authorization check."""
+        data = await self._request("GET", "/v1/telegram-account/check")
+        configured = data.get("configured")
+        authorized = data.get("authorized")
+        if (
+            not isinstance(configured, bool)
+            or not isinstance(authorized, bool)
+            or authorized and not configured
+            or set(data) != {"configured", "authorized"}
+        ):
+            raise LocalAgentError("EL_AGENT returned an invalid Telegram authorization status")
+        return {"configured": configured, "authorized": authorized}
+
     async def tasks(self) -> list[dict[str, object]]:
         """Read a bounded list of scheduled allowlisted app-launch tasks."""
         data = await self._request("GET", "/v1/tasks")
@@ -269,6 +300,29 @@ async def handle_owner_local_agent_command(
     command = parts[0].split("@", 1)[0].lower() if parts else ""
     argument = parts[1].strip() if len(parts) > 1 else ""
     try:
+        if command == "/telegramstatus":
+            if argument:
+                return "روش استفاده: /telegramstatus"
+            status = await client.telegram_account_status()
+            if status["configured"]:
+                return (
+                    "وضعیت اتصال حساب تلگرام: نشست محلی در خزانه امن ویندوز ذخیره شده است.\n"
+                    "حالت: فقط محلی و فقط‌خواندنی\n"
+                    "ارسال پیام و پاسخ‌گویی خودکار: غیرفعال"
+                )
+            return (
+                "برای حساب تلگرام نشست محلی ثبت نشده است.\n"
+                "حالت MTProto غیرفعال است و ربات Bot API مستقل به کار خود ادامه می‌دهد."
+            )
+        if command == "/telegramcheck":
+            if argument:
+                return "روش استفاده: /telegramcheck"
+            status = await client.telegram_account_check()
+            if not status["configured"]:
+                return "نشست حساب تلگرام پیکربندی نشده است؛ ابتدا جفت‌سازی محلی لازم است."
+            if status["authorized"]:
+                return "نشست محلی تلگرام معتبر است؛ این بررسی هیچ گفت‌وگو یا پیامی را نخواند و ارسال نکرد."
+            return "نشست محلی ذخیره شده، اما دیگر مجاز نیست؛ ورود محلی دوباره لازم است."
         if command == "/winstatus":
             if argument:
                 return "روش استفاده: /winstatus"
