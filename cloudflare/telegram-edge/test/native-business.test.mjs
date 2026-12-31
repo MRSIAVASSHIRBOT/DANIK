@@ -1270,18 +1270,23 @@ test("Business AI autonomy uses a JSON-Mode model and parses GLM chat-completion
     async (_env, model, input) => {
       modelUsed = model;
       assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+      assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
       assert.deepEqual(input.response_format, {
         type: "json_schema",
         json_schema: {
-          type: "object",
-          properties: {
-            importance: { type: "string", enum: ["normal", "important", "urgent"] },
-            escalate: { type: "boolean" },
-            reason: { type: "string" },
-            reply: { type: "string" },
+          name: "BusinessAutonomyResponse",
+          schema: {
+            type: "object",
+            properties: {
+              importance: { type: "string", enum: ["normal", "important", "urgent"] },
+              escalate: { type: "boolean" },
+              reason: { type: "string" },
+              reply: { type: "string" },
+            },
+            required: ["importance", "escalate", "reason", "reply"],
+            additionalProperties: false,
           },
-          required: ["importance", "escalate", "reason", "reply"],
-          additionalProperties: false,
+          strict: true,
         },
       });
       return {
@@ -1356,11 +1361,13 @@ test("Business AI autonomy records a safe diagnostic code and notifies the owner
 test("Business AI binding probe uses synthetic input and never sends to a customer", async () => {
   const db = new BusinessD1();
   const env = environment(db);
+  env.AI_MODEL = "@cf/zai-org/glm-4.7-flash";
   const calls = [];
   const ownerReplies = [];
   env.AI = {
     run: async (model, input) => {
-      assert.equal(model, "@cf/meta/llama-3.1-8b-instruct-fast");
+      assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+      assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
       assert.equal(input.max_tokens, 800);
       assert.equal(input.response_format.type, "json_schema");
       assert.match(input.messages[1].content, /synthetic|routine greeting/i);
