@@ -44,7 +44,7 @@ const BRIDGE_OWNER_COMMANDS = new Set([
 
 const NATIVE_BRIDGE_COMMANDS = new Set([
   ...[...BRIDGE_OWNER_COMMANDS].filter(command => !["/task", "/tasks", "/memory"].includes(command)),
-  "/pair", "/winstatus", "/wintasks", "/winprocesses",
+  "/pair", "/winstatus", "/wintasks", "/winprocesses", "/telegramstatus", "/telegramcheck",
 ]);
 
 
