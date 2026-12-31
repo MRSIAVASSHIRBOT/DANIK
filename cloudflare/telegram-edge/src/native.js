@@ -3466,11 +3466,7 @@ function buildNativeBusinessAutonomyHelpers(env, deps, nowMs) {
         temperature: 0.1,
         response_format: {
           type: "json_schema",
-          json_schema: {
-            name: "business_autonomy_reply",
-            schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
-            strict: true,
-          },
+          json_schema: BUSINESS_AUTONOMY_JSON_SCHEMA,
         },
       };
       const result = await runBusinessAutonomyAiWithFallback(env, model, input, deps);
