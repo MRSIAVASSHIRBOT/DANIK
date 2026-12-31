@@ -1551,6 +1551,16 @@ function extractAiText(result) {
   if (typeof result === "string") return result.trim();
   if (typeof result?.response === "string") return result.response.trim();
   if (typeof result?.output_text === "string") return result.output_text.trim();
+  const message = result?.choices?.[0]?.message;
+  const content = message?.content ?? result?.choices?.[0]?.text;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part && (part.type === "text" || typeof part.text === "string"))
+      .map((part) => typeof part.text === "string" ? part.text : "")
+      .join("\\n")
+      .trim();
+  }
   return "";
 }
 
