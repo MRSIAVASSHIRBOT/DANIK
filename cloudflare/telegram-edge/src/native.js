@@ -119,6 +119,8 @@ export const OWNER_ONLY_BOT_COMMANDS = [
   { command: "winstatus", description: "وضعیت فقط‌خواندنی سرویس محلی SIA در Windows" },
   { command: "wintasks", description: "فهرست فقط‌خواندنی وظایف زمان‌بندی‌شده Windows" },
   { command: "winprocesses", description: "فهرست فقط‌خواندنی پردازش‌های حساب فعلی Windows" },
+  { command: "telegramstatus", description: "وضعیت نشست محلی تلگرام در SIA؛ فقط‌خواندنی" },
+  { command: "telegramcheck", description: "بررسی اعتبار نشست تلگرام بدون خواندن پیام‌ها" },
   { command: "interact", description: "مرکز یکپارچه همه قابلیت‌های تعاملی" },
 ];
 const OWNER_MENU_SHORTCUT_COMMANDS = new Set([

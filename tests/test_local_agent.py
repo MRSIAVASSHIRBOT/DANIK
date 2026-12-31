@@ -278,3 +278,101 @@ def test_local_agent_errors_are_sanitized_for_telegram():
     result = asyncio.run(local_agent.handle_owner_local_agent_command(FakeClient(), "/winstatus"))
     assert "secret details" not in result
     assert "ربات تلگرام همچنان فعال است" in result
+
+
+
+def test_telegram_account_status_client_validates_masked_contract():
+    def handler(request):
+        assert request.url.path == "/v1/telegram-account/status"
+        return httpx.Response(200, json={
+            "configured": True,
+            "mode": "local_only",
+            "messaging_enabled": False,
+        })
+
+    client = _client(handler)
+    result = asyncio.run(client.telegram_account_status())
+    assert result == {
+        "configured": True,
+        "mode": "local_only",
+        "messaging_enabled": False,
+    }
+    asyncio.run(client.close())
+
+
+def test_telegram_account_status_rejects_secret_fields():
+    def handler(_request):
+        return httpx.Response(200, json={
+            "configured": True,
+            "mode": "local_only",
+            "messaging_enabled": False,
+            "session_string": "must-not-be-returned",
+        })
+
+    client = _client(handler)
+    with pytest.raises(local_agent.LocalAgentError):
+        asyncio.run(client.telegram_account_status())
+    asyncio.run(client.close())
+
+
+def test_telegram_account_check_validates_read_only_authorization():
+    def handler(request):
+        assert request.url.path == "/v1/telegram-account/check"
+        return httpx.Response(200, json={"configured": True, "authorized": True})
+
+    client = _client(handler)
+    result = asyncio.run(client.telegram_account_check())
+    assert result == {"configured": True, "authorized": True}
+    asyncio.run(client.close())
+
+
+def test_telegram_account_check_rejects_impossible_authorized_state():
+    def handler(_request):
+        return httpx.Response(200, json={"configured": False, "authorized": True})
+
+    client = _client(handler)
+    with pytest.raises(local_agent.LocalAgentError):
+        asyncio.run(client.telegram_account_check())
+    asyncio.run(client.close())
+
+
+def test_telegram_status_commands_are_read_only_and_owner_scoped_by_router():
+    class FakeClient:
+        async def telegram_account_status(self):
+            return {
+                "configured": True,
+                "mode": "local_only",
+                "messaging_enabled": False,
+            }
+
+        async def telegram_account_check(self):
+            return {"configured": True, "authorized": True}
+
+    status = asyncio.run(
+        local_agent.handle_owner_local_agent_command(FakeClient(), "/telegramstatus")
+    )
+    assert "فقط‌خواندنی" in status
+    assert "ارسال پیام و پاسخ‌گویی خودکار: غیرفعال" in status
+
+    checked = asyncio.run(
+        local_agent.handle_owner_local_agent_command(FakeClient(), "/telegramcheck")
+    )
+    assert "هیچ گفت‌وگو یا پیامی را نخواند و ارسال نکرد" in checked
+
+
+def test_telegram_status_commands_reject_arguments_without_api_calls():
+    class FakeClient:
+        async def telegram_account_status(self):
+            raise AssertionError("invalid input must not call local API")
+
+        async def telegram_account_check(self):
+            raise AssertionError("invalid input must not call local API")
+
+    status = asyncio.run(
+        local_agent.handle_owner_local_agent_command(FakeClient(), "/telegramstatus extra")
+    )
+    checked = asyncio.run(
+        local_agent.handle_owner_local_agent_command(FakeClient(), "/telegramcheck extra")
+    )
+    assert "روش استفاده" in status
+    assert "روش استفاده" in checked

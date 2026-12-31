@@ -108,7 +108,7 @@ A successful Worker deployment proves only that the edge runtime is updated. It 
 
 ### Owner-only commands
 
-- Local Bridge and HUB: `/pairinfo` shows the local EL_AI installation identity, `/pair CODE` completes one-time HUB pairing through the local consumer, `/hub` checks the local HUB connection, `/tools` reads the permitted tool catalogue, and `/note` / `/notes` manage private HUB notes. `/queue` shows aggregate Bridge queue counts. `/winstatus` and `/wintasks` are read-only EL_AGENT checks relayed through the same local consumer.
+- Local Bridge and HUB: `/pairinfo` shows the local EL_AI installation identity, `/pair CODE` completes one-time HUB pairing through the local consumer, `/hub` checks the local HUB connection, `/tools` reads the permitted tool catalogue, and `/note` / `/notes` manage private HUB notes. `/queue` shows aggregate Bridge queue counts. `/winstatus` and `/wintasks` are read-only EL_AGENT checks relayed through the same local consumer. `/telegramstatus` and `/telegramcheck` expose only masked local session status and an explicit read-only authorization check; they do not read chats, register updates, or send messages.
 
 - Conversation: `/model`, `/session`, `/persona [balanced|concise|technical|reset]`, `/intent GOAL`, `/translate LANGUAGE | TEXT`, `/summarize TEXT`.
 - Productivity completion: `/done TASK_ID`, `/forget MEMORY_ID`, `/cancelremind REMINDER_ID`.
